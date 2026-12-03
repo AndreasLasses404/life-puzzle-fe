@@ -20,3 +20,6 @@ jobs:
       - run: npm test
       - run: cp .env.example .env
       - run: npm run build
+      # Playwright builds its own bundle (VITE_E2E=true) into dist-e2e; the deployable dist above is untouched.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e

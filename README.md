@@ -22,7 +22,7 @@ Requires Node 24+. The API must allow the origin `http://localhost:3000` in its 
 | `npm run typecheck`               | `tsc -b --noEmit`                                     |
 | `npm run lint` / `npm run format` | ESLint / Prettier                                     |
 | `npm test` / `npm run test:watch` | Vitest                                                |
-| `npm run e2e`                     | Playwright (tests added later)                        |
+| `npm run e2e`                     | Playwright e2e (phone + desktop, mocked API)          |
 | `npm run api:sync` / `api:types`  | Fetch OpenAPI spec / generate types (added in Task 3) |
 
 ## Environment variables
@@ -36,6 +36,12 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 | `VITE_FIREBASE_AUTH_DOMAIN` | Firebase auth domain                       |
 | `VITE_FIREBASE_PROJECT_ID`  | Firebase project id                        |
 | `VITE_FIREBASE_APP_ID`      | Firebase web app id                        |
+
+## End-to-end tests
+
+`npm run e2e` builds the app with `VITE_E2E=true` into `dist-e2e` (never `dist`), serves it with `vite preview` on port 3000 and runs the specs in `e2e/` on a phone (390x844) and a desktop (1280x800) Chromium project. The API (`http://localhost:5212/api/**`) is mocked in-memory with `page.route` (`e2e/fixtures/mockApi.ts`). Install the browser once with `npx playwright install chromium`.
+
+`VITE_E2E=true` swaps Firebase auth for an always-signed-in test provider (`App.tsx`). It is a compile-time constant, so normal builds do not contain the provider. Never set `VITE_E2E` in `.env.example`, Vercel or any deployment build.
 
 ## Known limitations
 
