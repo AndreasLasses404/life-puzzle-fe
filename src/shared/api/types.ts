@@ -1,0 +1,12 @@
+import type { components } from './schema'
+
+type Schemas = components['schemas']
+
+export type HouseholdResponse = Schemas['HouseholdResponse']
+export type MemberResponse = Schemas['MemberResponse']
+export type MonthResponse = Schemas['MonthResponse']
+export type MonthDetailResponse = Schemas['MonthDetailResponse']
+export type MonthEntryResponse = Schemas['MonthEntryResponse']
+export type SettlementResponse = Schemas['SettlementResponse']
+export type InvitationResponse = Schemas['InvitationResponse']
+export type MyInvitationResponse = Schemas['MyInvitationResponse']

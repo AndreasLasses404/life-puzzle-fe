@@ -13,8 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "api:sync": "echo \"filled in Task 3\"",
-    "api:types": "echo \"filled in Task 3\""
+    "api:sync": "node scripts/api-sync.mjs",
+    "api:types": "openapi-typescript openapi/life-puzzle.json -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",

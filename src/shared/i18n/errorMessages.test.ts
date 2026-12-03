@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/shared/api/apiError'
+import { errorMessage } from './errorMessages'
+
+describe('errorMessage', () => {
+  it('returns Swedish text for Member.InUse', () => {
+    const error = new ApiError({ status: 409, errorCode: 'Member.InUse' })
+    expect(errorMessage(error)).toBe('Medlemmen finns med i en månad och kan inte tas bort.')
+  })
+
+  it('returns the required texts for other spec-mandated codes', () => {
+    expect(
+      errorMessage(new ApiError({ status: 409, errorCode: 'Month.ParticipantHasEntries' })),
+    ).toBe('Någon du tog bort har inkomster eller utgifter den här månaden.')
+    expect(
+      errorMessage(new ApiError({ status: 403, errorCode: 'Household.CreationNotAllowed' })),
+    ).toBe('Du har inte blivit inbjuden till något hushåll än.')
+  })
+
+  it('uses status fallbacks for unknown codes', () => {
+    expect(errorMessage(new ApiError({ status: 404, errorCode: 'X.Y' }))).toBe('Hittades inte.')
+    expect(errorMessage(new ApiError({ status: 403 }))).toBe('Du har inte behörighet.')
+    expect(errorMessage(new ApiError({ status: 500, errorCode: 'Nope' }))).toBe(
+      'Något gick fel. Försök igen.',
+    )
+  })
+
+  it('returns the generic text for network errors and unknown values', () => {
+    expect(errorMessage(new TypeError('Failed to fetch'))).toBe('Något gick fel. Försök igen.')
+    expect(errorMessage('x')).toBe('Något gick fel. Försök igen.')
+  })
+})
