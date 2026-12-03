@@ -15,12 +15,14 @@ function useEntryMutationOptions(householdId: string, monthId: string) {
   const queryClient = useQueryClient()
   return {
     meta: { silent: true },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: monthKeys.detail(householdId, monthId) }),
+    // Not returned: the mutation (and the sheet's onSuccess) must not wait for the refetch.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: monthKeys.detail(householdId, monthId) })
+    },
     onError: (error: unknown) => {
       // The entry or month is gone: refresh the list (a prefix of the detail key) too.
       if (error instanceof ApiError && error.status === 404) {
-        return queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) })
+        void queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) })
       }
     },
   }

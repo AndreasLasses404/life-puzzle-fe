@@ -2,8 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
-import { monthKeys } from '@/features/months/api/monthKeys'
 import {
   getLastChosenMember,
   guessMyMemberId,
@@ -84,7 +82,6 @@ function EntryForm({
   onClose: () => void
 }) {
   const { user } = useAuth()
-  const queryClient = useQueryClient()
   const entry = initial?.entry
   const [error, setError] = useState<unknown>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -120,7 +117,6 @@ function EntryForm({
     if (e instanceof ApiError && e.status === 404) {
       onClose()
       toast.error(errorMessage(e))
-      void queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) })
       return
     }
     setError(e)

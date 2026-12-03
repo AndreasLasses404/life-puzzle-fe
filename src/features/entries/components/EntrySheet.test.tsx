@@ -59,9 +59,7 @@ describe('EntrySheet', () => {
     await waitFor(() =>
       expect(calls).toEqual([{ memberId: ids.erik, description: 'Internet', amount: 450 }]),
     )
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
-      timeout: 3000,
-    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('the Inkomst segment posts to incomes', async () => {
@@ -120,9 +118,7 @@ describe('EntrySheet', () => {
     await waitFor(() =>
       expect(calls).toEqual([{ memberId: ids.erik, description: 'Hyra', amount: 12500 }]),
     )
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
-      timeout: 3000,
-    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('Ta bort asks for confirmation, then DELETEs and closes', async () => {
@@ -136,9 +132,7 @@ describe('EntrySheet', () => {
     expect(calls).toEqual([])
     await userEvent.click(within(confirm).getByRole('button', { name: 'Ta bort' }))
     await waitFor(() => expect(calls).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
-      timeout: 3000,
-    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('a 404 on create shows a "Hittades inte." toast, closes and refetches the months list', async () => {
@@ -156,9 +150,7 @@ describe('EntrySheet', () => {
     await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
     expect(await screen.findByText('Hittades inte.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
-      timeout: 3000,
-    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(listCalls.mock.calls.length).toBeGreaterThan(before))
   })
 
