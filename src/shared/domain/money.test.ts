@@ -18,6 +18,9 @@ describe('parseAmount', () => {
     ['1 240,50', 1240.5],
     ['1240.5', 1240.5],
     ['1 240', 1240],
+    ['1\u00A0240', 1240],
+    ['1\u202F240,50', 1240.5],
+    ['1\u00A0240,50', 1240.5],
     [' 450 ', 450],
     ['0', 0],
   ])('parses %j as %d', (input, expected) => {
@@ -65,6 +68,11 @@ describe('amountSchema', () => {
 describe('positiveAmountSchema', () => {
   it('accepts a positive amount', () => {
     expect(positiveAmountSchema.parse('450')).toBe(450)
+  })
+
+  it('rejects a non-numeric input with the invalid-amount message', () => {
+    const result = positiveAmountSchema.safeParse('abc')
+    expect(result.error?.issues[0]?.message).toBe('Ogiltigt belopp')
   })
 
   it('rejects zero with the Swedish message', () => {

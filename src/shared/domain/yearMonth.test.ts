@@ -46,7 +46,7 @@ describe('route params', () => {
     expect(fromRouteParam('2026-12')).toEqual({ year: 2026, month: 12 })
   })
 
-  it.each(['2026-13', 'abc', '2026-0'])('returns null for %j', (input) => {
+  it.each(['2026-13', 'abc', '2026-0', '2026-00'])('returns null for %j', (input) => {
     expect(fromRouteParam(input)).toBeNull()
   })
 })
