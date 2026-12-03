@@ -16,3 +16,11 @@ export function setLastHouseholdId(id: string): void {
     // ignore
   }
 }
+
+export function clearLastHouseholdId(id: string): void {
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === id) localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // ignore
+  }
+}

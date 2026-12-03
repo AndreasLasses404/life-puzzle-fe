@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
-import { z } from 'zod'
 import { ApiError } from '@/shared/api/apiError'
 import { currentYearMonth, toRouteParam } from '@/shared/domain/yearMonth'
 import { errorMessage } from '@/shared/i18n/errorMessages'
@@ -11,11 +10,7 @@ import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { useCreateHousehold } from './api/useCreateHousehold'
 import { setLastHouseholdId } from './lastHousehold'
-
-const schema = z.object({
-  name: z.string().trim().min(1, 'Ange ett namn').max(200, 'Högst 200 tecken'),
-})
-type FormValues = z.infer<typeof schema>
+import { nameSchema, type NameFormValues } from './nameSchema'
 
 const NOT_INVITED = errorMessage(
   new ApiError({ status: 403, errorCode: 'Household.CreationNotAllowed' }),
@@ -29,11 +24,11 @@ export function CreateHouseholdPage() {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { name: '' } })
+  } = useForm<NameFormValues>({ resolver: zodResolver(nameSchema), defaultValues: { name: '' } })
 
   const forbidden = serverError instanceof ApiError && serverError.status === 403
 
-  function onSubmit({ name }: FormValues) {
+  function onSubmit({ name }: NameFormValues) {
     setServerError(null)
     create.mutate(name, {
       onSuccess: (created) => {

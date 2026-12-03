@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getLastHouseholdId, setLastHouseholdId } from './lastHousehold'
+import { clearLastHouseholdId, getLastHouseholdId, setLastHouseholdId } from './lastHousehold'
 
 describe('lastHousehold', () => {
   afterEach(() => {
@@ -10,6 +10,14 @@ describe('lastHousehold', () => {
   it('round-trips the id', () => {
     setLastHouseholdId('abc')
     expect(getLastHouseholdId()).toBe('abc')
+  })
+
+  it('clears the id only when it matches', () => {
+    setLastHouseholdId('abc')
+    clearLastHouseholdId('other')
+    expect(getLastHouseholdId()).toBe('abc')
+    clearLastHouseholdId('abc')
+    expect(getLastHouseholdId()).toBeNull()
   })
 
   it('returns null and does not throw when storage fails', () => {
