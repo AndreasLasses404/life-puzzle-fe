@@ -24,6 +24,7 @@ import { FoodBudgetLine } from './components/FoodBudgetLine'
 import { FoodBudgetSheet } from './components/FoodBudgetSheet'
 import { MissingMonth } from './components/MissingMonth'
 import { MonthHeader } from './components/MonthHeader'
+import { MonthMenu } from './components/MonthMenu'
 
 type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
 
@@ -53,7 +54,11 @@ function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) 
   const [editingFoodBudget, setEditingFoodBudget] = useState(false)
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <MonthHeader householdId={householdId} ym={ym}>
+      <MonthHeader
+        householdId={householdId}
+        ym={ym}
+        actions={month && <MonthMenu householdId={householdId} month={month} />}
+      >
         {month && (
           <FoodBudgetLine
             foodBudget={month.foodBudget}

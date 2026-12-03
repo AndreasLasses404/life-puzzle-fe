@@ -6,9 +6,10 @@ interface Props {
   householdId: string
   ym: YearMonth
   children?: ReactNode
+  actions?: ReactNode
 }
 
-export function MonthHeader({ householdId, ym, children }: Props) {
+export function MonthHeader({ householdId, ym, children, actions }: Props) {
   const href = (target: YearMonth) => `/hushall/${householdId}/manad/${toRouteParam(target)}`
   const arrow = 'rounded-md px-3 py-1 text-xl hover:bg-accent'
   return (
@@ -21,6 +22,7 @@ export function MonthHeader({ householdId, ym, children }: Props) {
         <Link to={href(addMonths(ym, 1))} aria-label="Nästa månad" className={arrow}>
           ›
         </Link>
+        {actions}
       </div>
       {children}
     </div>
