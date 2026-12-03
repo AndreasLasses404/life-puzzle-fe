@@ -1,0 +1,44 @@
+# Livspusslet (life-puzzle-fe)
+
+Swedish household-budget web app: a Vite + React + TypeScript SPA that talks to the Life Puzzle .NET API. Design: `docs/superpowers/specs/2026-12-03-life-puzzle-frontend-design.md`.
+
+## Setup
+
+```bash
+npm ci
+cp .env.example .env.local   # then fill in real values
+npm run dev                  # http://localhost:3000 (port is fixed)
+```
+
+Requires Node 24+. The API must allow the origin `http://localhost:3000` in its CORS config.
+
+## Scripts
+
+| Script                            | Purpose                                               |
+| --------------------------------- | ----------------------------------------------------- |
+| `npm run dev`                     | Dev server on port 3000 (strict)                      |
+| `npm run build`                   | Typecheck and production build                        |
+| `npm run preview`                 | Serve the build on port 3000                          |
+| `npm run typecheck`               | `tsc -b --noEmit`                                     |
+| `npm run lint` / `npm run format` | ESLint / Prettier                                     |
+| `npm test` / `npm run test:watch` | Vitest                                                |
+| `npm run e2e`                     | Playwright (tests added later)                        |
+| `npm run api:sync` / `api:types`  | Fetch OpenAPI spec / generate types (added in Task 3) |
+
+## Environment variables
+
+All configuration comes from `VITE_*` variables, validated at startup in `src/shared/config/env.ts`. Tests load the dummy values from `.env.example`.
+
+| Variable                    | Description                                |
+| --------------------------- | ------------------------------------------ |
+| `VITE_API_BASE_URL`         | API base URL, e.g. `http://localhost:5212` |
+| `VITE_FIREBASE_API_KEY`     | Firebase web API key                       |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase auth domain                       |
+| `VITE_FIREBASE_PROJECT_ID`  | Firebase project id                        |
+| `VITE_FIREBASE_APP_ID`      | Firebase web app id                        |
+
+## Owner tasks (outside this repo)
+
+- Create the Vercel project from the GitHub repo (framework preset Vite; `vercel.json` rewrites all paths to `index.html`) and enter the env vars above.
+- Add the Vercel domain to Firebase Authentication authorized domains.
+- Add the Vercel domain to the API's `Cors__AllowedOrigins__N` setting.
