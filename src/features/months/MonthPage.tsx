@@ -5,9 +5,9 @@ import { EntrySheet, type EntrySheetInitial } from '@/features/entries/component
 import type { EntryKind } from '@/features/entries/entryKind'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { useMembers } from '@/features/members/api/useMembers'
+import { memberNameMap } from '@/features/members/memberNames'
 import { SettlementView } from '@/features/settlement/components/SettlementView'
 import { TransferStrip } from '@/features/settlement/components/TransferStrip'
-import { memberNameMap } from '@/features/settlement/memberNames'
 import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import {
   currentYearMonth,
@@ -15,8 +15,8 @@ import {
   toRouteParam,
   type YearMonth,
 } from '@/shared/domain/yearMonth'
-import { errorMessage } from '@/shared/i18n/errorMessages'
 import { Button } from '@/shared/ui/button'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useMonthByYearMonth } from './api/useMonthByYearMonth'
@@ -69,11 +69,9 @@ function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) 
       </MonthHeader>
       {(lookup.status === 'loading' || (month && namesPending)) && <ListSkeleton />}
       {lookup.status === 'missing' && <MissingMonth householdId={householdId} ym={ym} />}
-      {lookup.status === 'error' && (
-        <div className="flex flex-col items-start gap-4">
-          <p role="alert">{errorMessage(lookup.error)}</p>
-          <Button onClick={lookup.refetch}>Försök igen</Button>
-        </div>
+      {lookup.status === 'error' && <ErrorRetry error={lookup.error} onRetry={lookup.refetch} />}
+      {month && members.error && !members.data && (
+        <ErrorRetry error={members.error} onRetry={() => void members.refetch()} />
       )}
       {month && !namesPending && (
         <MonthContent
@@ -137,31 +135,36 @@ function MonthContent({
           <TabsTrigger value="inkomster">Inkomster</TabsTrigger>
           <TabsTrigger value="avrakning">Avräkning</TabsTrigger>
         </TabsList>
-        <div className="sticky top-0 bg-background py-1">
-          <TransferStrip
-            transfers={month.settlement.transfers}
-            memberNames={memberNames}
-            onOpen={() => setTab('avrakning')}
-          />
+        {/* Room for the pinned strip and the add button below the last row. */}
+        <div className="pb-48">
+          <TabsContent value="utgifter" aria-label="Utgifter">
+            {expenses}
+          </TabsContent>
+          <TabsContent value="inkomster" aria-label="Inkomster">
+            {incomes}
+          </TabsContent>
+          <TabsContent value="avrakning" aria-label="Avräkning">
+            {settlement}
+          </TabsContent>
         </div>
-        <TabsContent value="utgifter" aria-label="Utgifter">
-          {expenses}
-        </TabsContent>
-        <TabsContent value="inkomster" aria-label="Inkomster">
-          {incomes}
-        </TabsContent>
-        <TabsContent value="avrakning" aria-label="Avräkning">
-          {settlement}
-        </TabsContent>
-        <Button
-          type="button"
-          size="icon"
-          aria-label="Lägg till"
-          onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
-          className="fixed right-4 bottom-4 size-14 rounded-full text-2xl shadow-lg"
-        >
-          +
-        </Button>
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)]">
+          <Button
+            type="button"
+            size="icon"
+            aria-label="Lägg till"
+            onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
+            className="pointer-events-auto mr-4 size-14 rounded-full text-2xl shadow-lg"
+          >
+            +
+          </Button>
+          <div className="pointer-events-auto w-full border-t bg-background p-2">
+            <TransferStrip
+              transfers={month.settlement.transfers}
+              memberNames={memberNames}
+              onOpen={() => setTab('avrakning')}
+            />
+          </div>
+        </div>
       </Tabs>
       <div className="hidden gap-6 lg:grid lg:grid-cols-3">
         <section aria-label="Inkomster" className="flex flex-col gap-2">

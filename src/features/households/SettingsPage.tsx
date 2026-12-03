@@ -11,7 +11,7 @@ import { useCurrentHousehold } from './CurrentHouseholdContext'
 export function SettingsPage() {
   const household = useCurrentHousehold()
   const isOwner = household.role === 'Owner'
-  const { data: members } = useMembers(household.id)
+  const { data: members, error: membersError, refetch: refetchMembers } = useMembers(household.id)
   const rename = useRenameHousehold(household.id)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -42,6 +42,8 @@ export function SettingsPage() {
       <MembersSection
         householdId={household.id}
         members={members}
+        error={membersError}
+        onRetry={() => void refetchMembers()}
         canManage={isOwner}
         onInvite={openInvite}
       />

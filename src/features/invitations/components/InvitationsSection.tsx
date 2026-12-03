@@ -1,5 +1,6 @@
 import type { MemberResponse } from '@/shared/api/types'
 import { Button } from '@/shared/ui/button'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
 import { useInvitations } from '../api/useInvitations'
 import { useRevokeInvitation } from '../api/useInvitationMutations'
@@ -24,13 +25,15 @@ export function InvitationsSection({
   onInviteOpenChange,
   onInviteNew,
 }: Props) {
-  const { data: invitations = [] } = useInvitations(householdId, { enabled: true })
+  const { data: invitations, error, refetch } = useInvitations(householdId, { enabled: true })
   const revoke = useRevokeInvitation(householdId)
 
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">Väntande inbjudningar</h2>
-      {invitations.length === 0 ? (
+      {!invitations ? (
+        error && <ErrorRetry error={error} onRetry={() => void refetch()} />
+      ) : invitations.length === 0 ? (
         <p className="text-muted-foreground text-sm">Inga väntande inbjudningar</p>
       ) : (
         <ul className="divide-y">

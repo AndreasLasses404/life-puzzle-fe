@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import type { MemberResponse } from '@/shared/api/types'
-import { errorMessage } from '@/shared/i18n/errorMessages'
+import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
@@ -89,11 +89,7 @@ export function InviteForm({ householdId, unlinkedMembers, initialMemberId = '',
           ))}
         </select>
       </div>
-      {error !== null && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(error)}
-        </p>
-      )}
+      <FormError error={error} />
       <Button type="submit" disabled={create.isPending}>
         Skicka inbjudan
       </Button>

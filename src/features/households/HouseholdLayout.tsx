@@ -2,8 +2,7 @@ import { useEffect } from 'react'
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { MonthSidebarList } from '@/features/months/components/MonthSidebarList'
 import { ApiError } from '@/shared/api/apiError'
-import { errorMessage } from '@/shared/i18n/errorMessages'
-import { Button } from '@/shared/ui/button'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useHousehold } from './api/useHouseholds'
 import { HouseholdSwitcher } from './components/HouseholdSwitcher'
 import { UserMenu } from './components/UserMenu'
@@ -26,9 +25,8 @@ export function HouseholdLayout() {
 
   if (!household && error && !notFound)
     return (
-      <div className="flex flex-col items-start gap-4 p-6">
-        <p role="alert">{errorMessage(error)}</p>
-        <Button onClick={() => void refetch()}>Försök igen</Button>
+      <div className="p-6">
+        <ErrorRetry error={error} onRetry={() => void refetch()} />
       </div>
     )
   if (!household) return <p className="p-6 text-muted-foreground">Laddar…</p>

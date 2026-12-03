@@ -153,6 +153,18 @@ describe('SettingsPage', () => {
     expect(bodies).toEqual([{ email: 'friend@gmail.com', memberId: ids.liv }])
   })
 
+  it('shows a retryable error instead of "Inga väntande inbjudningar" when invitations fail', async () => {
+    server.use(
+      http.get(`${base}/invitations`, () => HttpResponse.json({ status: 500 }, { status: 500 })),
+    )
+    renderSettings()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('Inga väntande inbjudningar')).not.toBeInTheDocument()
+    mockInvitations([invitation])
+    await userEvent.click(screen.getByRole('button', { name: 'Försök igen' }))
+    expect(await screen.findByText('friend@gmail.com')).toBeInTheDocument()
+  })
+
   it('owner revokes a pending invitation', async () => {
     const calls: string[] = []
     server.use(

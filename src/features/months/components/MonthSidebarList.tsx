@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { formatYearMonthTitle, toRouteParam } from '@/shared/domain/yearMonth'
-import { errorMessage } from '@/shared/i18n/errorMessages'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useMonths } from '../api/useMonths'
 
 export function MonthSidebarList({ householdId }: { householdId: string }) {
-  const { data: months, error } = useMonths(householdId)
-  if (error) return <p role="alert">{errorMessage(error)}</p>
+  const { data: months, error, refetch } = useMonths(householdId)
+  if (error && !months) return <ErrorRetry error={error} onRetry={() => void refetch()} />
   if (!months) return <p className="text-sm text-muted-foreground">Laddar…</p>
   return (
     <ul className="flex flex-col gap-1">

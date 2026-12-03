@@ -88,6 +88,15 @@ describe('MonthPage', () => {
     expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('pins the transfer strip to the bottom edge on phone', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    const strip = await screen.findByRole('button', { name: /Anna → Erik/ })
+    const pinned = strip.closest('.fixed')
+    expect(pinned).toHaveClass('bottom-0')
+    expect(pinned).not.toHaveClass('top-0')
+  })
+
   it('‹ from 2027-01 navigates to 2026-12', async () => {
     mockHouseholdData({ months: [jan2027, monthDec2026] })
     renderMonth('2027-01')

@@ -1,6 +1,6 @@
 import type { SettlementResponse } from '@/shared/api/types'
 import { formatSek } from '@/shared/domain/money'
-import { UNKNOWN_MEMBER } from '../memberNames'
+import { nameOf } from '@/features/members/memberNames'
 
 interface Props {
   settlement: SettlementResponse
@@ -17,12 +17,10 @@ function Row({ label, value }: { label: string; value: number }) {
 }
 
 export function SettlementView({ settlement, memberNames }: Props) {
-  const nameOf = (id: string, fallback?: string) =>
-    memberNames.get(id) ?? fallback ?? UNKNOWN_MEMBER
   return (
     <div className="flex flex-col gap-4">
       {settlement.members.map((m) => {
-        const name = nameOf(m.memberId, m.name)
+        const name = nameOf(memberNames, m.memberId, m.name)
         return (
           <section
             key={m.memberId}
@@ -49,7 +47,7 @@ export function SettlementView({ settlement, memberNames }: Props) {
           <ul className="flex flex-col gap-1 text-sm">
             {settlement.transfers.map((t) => (
               <li key={`${t.fromMemberId}-${t.toMemberId}`} className="flex justify-between">
-                <span>{`${nameOf(t.fromMemberId)} → ${nameOf(t.toMemberId)}`}</span>
+                <span>{`${nameOf(memberNames, t.fromMemberId)} → ${nameOf(memberNames, t.toMemberId)}`}</span>
                 <span className="tabular-nums">{formatSek(t.amount)}</span>
               </li>
             ))}

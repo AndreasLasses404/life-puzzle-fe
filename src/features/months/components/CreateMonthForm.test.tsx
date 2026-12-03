@@ -99,7 +99,7 @@ describe('CreateMonthForm', () => {
     expect(screen.getByLabelText('Matbudget')).toHaveValue('8000')
     expect(screen.getByRole('checkbox', { name: 'Erik' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Anna' })).toBeChecked()
-    const section = screen.getByRole('group', { name: 'Kopiera från december' })
+    const section = screen.getByRole('group', { name: 'Kopiera från december 2026' })
     expect(within(section).getByText('Inkomster')).toBeInTheDocument()
     expect(within(section).getByText('Utgifter')).toBeInTheDocument()
     const boxes = within(section).getAllByRole('checkbox')
@@ -112,7 +112,7 @@ describe('CreateMonthForm', () => {
   it('submitting POSTs the month, then only checked entries with edited amounts, then shows the new month', async () => {
     const posts = mockBackend()
     await openForm()
-    const section = screen.getByRole('group', { name: 'Kopiera från december' })
+    const section = screen.getByRole('group', { name: 'Kopiera från december 2026' })
     await userEvent.click(within(section).getByRole('checkbox', { name: 'Försäkring Erik' }))
     const rent = within(section).getByLabelText('Belopp för Hyra')
     await userEvent.clear(rent)
@@ -143,7 +143,7 @@ describe('CreateMonthForm', () => {
   it('unticking a participant disables their entries and keeps edits to the others', async () => {
     mockBackend()
     await openForm()
-    const section = screen.getByRole('group', { name: 'Kopiera från december' })
+    const section = screen.getByRole('group', { name: 'Kopiera från december 2026' })
     const rent = within(section).getByLabelText('Belopp för Hyra')
     await userEvent.clear(rent)
     await userEvent.type(rent, '13000')
@@ -156,7 +156,7 @@ describe('CreateMonthForm', () => {
   it('an invalid edited amount shows an inline error and sends nothing', async () => {
     const posts = mockBackend()
     await openForm()
-    const section = screen.getByRole('group', { name: 'Kopiera från december' })
+    const section = screen.getByRole('group', { name: 'Kopiera från december 2026' })
     const rent = within(section).getByLabelText('Belopp för Hyra')
     await userEvent.clear(rent)
     await userEvent.type(rent, '0')
@@ -164,6 +164,46 @@ describe('CreateMonthForm', () => {
     expect(await within(section).findByText('Beloppet måste vara större än 0')).toBeInTheDocument()
     expect(posts.month).toEqual([])
     expect(posts.entries).toEqual([])
+  })
+
+  it("a failing background refetch keeps the user's edits and shows no alert", async () => {
+    mockBackend()
+    await openForm()
+    const section = screen.getByRole('group', { name: 'Kopiera från december 2026' })
+    await userEvent.click(within(section).getByRole('checkbox', { name: 'Försäkring Erik' }))
+    const rent = within(section).getByLabelText('Belopp för Hyra')
+    await userEvent.clear(rent)
+    await userEvent.type(rent, '13000')
+    let refetches = 0
+    server.use(
+      http.get(base, () => {
+        refetches++
+        return HttpResponse.json({ status: 500 }, { status: 500 })
+      }),
+    )
+    window.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(refetches).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(section).getByRole('checkbox', { name: 'Försäkring Erik' })).not.toBeChecked()
+    expect(within(section).getByLabelText('Belopp för Hyra')).toHaveValue('13000')
+  })
+
+  it('shows a retryable error when the data is missing', async () => {
+    mockBackend()
+    server.use(
+      http.get(`${base}/${ids.monthDec2026}`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+    )
+    renderWithProviders(null, {
+      routes: appRoutes,
+      route: `/hushall/${household.id}/manad/2027-01`,
+    })
+    await screen.findByText('januari 2027 finns inte än')
+    await userEvent.click(screen.getByRole('button', { name: 'Skapa januari' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Försök igen' }).length).toBeGreaterThan(0)
   })
 
   it('Avbryt returns to the missing-month view', async () => {
@@ -176,7 +216,7 @@ describe('CreateMonthForm', () => {
   it('when 1 of 3 entry POSTs fails, shows that entry with "Försök igen"; retry POSTs only it', async () => {
     const posts = mockBackend({ failEntry: (b) => b.description === 'Hyra' })
     await openForm()
-    const section = screen.getByRole('group', { name: 'Kopiera från december' })
+    const section = screen.getByRole('group', { name: 'Kopiera från december 2026' })
     await userEvent.click(within(section).getByRole('checkbox', { name: 'Lön Anna' }))
     await userEvent.click(within(section).getByRole('checkbox', { name: 'Lön Erik' }))
     await userEvent.click(screen.getByRole('button', { name: 'Skapa månad' }))

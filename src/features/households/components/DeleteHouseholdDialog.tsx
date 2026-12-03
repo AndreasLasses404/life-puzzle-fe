@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { errorMessage } from '@/shared/i18n/errorMessages'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog'
+import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
@@ -62,11 +62,7 @@ export function DeleteHouseholdDialog({ householdId, householdName, open, onOpen
             onChange={(e) => setTyped(e.target.value)}
           />
         </div>
-        {error !== null && (
-          <p role="alert" className="text-destructive text-sm">
-            {errorMessage(error)}
-          </p>
-        )}
+        <FormError error={error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Avbryt</AlertDialogCancel>
           <Button

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NameSheet } from '@/features/households/components/NameSheet'
 import type { MemberResponse } from '@/shared/api/types'
 import { Button } from '@/shared/ui/button'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useCreateMember } from '../api/useMemberMutations'
 import { MemberRow } from './MemberRow'
@@ -9,11 +10,20 @@ import { MemberRow } from './MemberRow'
 interface Props {
   householdId: string
   members: MemberResponse[] | undefined
+  error?: unknown
+  onRetry?: () => void
   canManage: boolean
   onInvite: (memberId: string) => void
 }
 
-export function MembersSection({ householdId, members, canManage, onInvite }: Props) {
+export function MembersSection({
+  householdId,
+  members,
+  error,
+  onRetry,
+  canManage,
+  onInvite,
+}: Props) {
   const [adding, setAdding] = useState(false)
   const create = useCreateMember(householdId)
   return (
@@ -31,6 +41,8 @@ export function MembersSection({ householdId, members, canManage, onInvite }: Pr
             />
           ))}
         </ul>
+      ) : error ? (
+        <ErrorRetry error={error} onRetry={() => onRetry?.()} />
       ) : (
         <Skeleton className="h-16 w-full" />
       )}

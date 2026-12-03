@@ -8,7 +8,7 @@ test('creates January from December without one unticked entry', async ({ page }
   await expect(page.getByText(/januari 2027 finns inte än/)).toBeVisible()
   await page.getByRole('button', { name: 'Skapa januari' }).click()
 
-  await expect(page.getByLabel('Kopiera från december')).toBeVisible()
+  await expect(page.getByLabel('Kopiera från december 2026')).toBeVisible()
   await page.getByRole('checkbox', { name: 'El Anna' }).click()
   await page.getByRole('button', { name: 'Skapa månad' }).click()
 

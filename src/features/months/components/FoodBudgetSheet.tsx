@@ -1,11 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import { toast } from 'sonner'
+import { ParticipantsFieldset } from '@/features/members/components/ParticipantsFieldset'
+import { ApiError } from '@/shared/api/apiError'
 import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import { formatAmountForInput } from '@/shared/domain/money'
 import { errorMessage } from '@/shared/i18n/errorMessages'
 import { Button } from '@/shared/ui/button'
-import { Checkbox } from '@/shared/ui/checkbox'
+import { FormError } from '@/shared/ui/FormError'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
@@ -61,7 +64,17 @@ function FoodBudgetForm({
 
   function onSubmit(values: FoodBudgetFormValues) {
     setError(null)
-    update.mutate(values, { onSuccess: onClose, onError: setError })
+    update.mutate(values, {
+      onSuccess: onClose,
+      onError: (e) => {
+        if (e instanceof ApiError && e.status === 404) {
+          onClose()
+          toast.error(errorMessage(e))
+          return
+        }
+        setError(e)
+      },
+    })
   }
 
   return (
@@ -83,27 +96,14 @@ function FoodBudgetForm({
           <p className="text-destructive text-sm">{errors.foodBudget.message}</p>
         )}
       </div>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Deltagare</legend>
-        {members.map((m) => (
-          <div key={m.id} className="flex items-center gap-2">
-            <Checkbox
-              id={`participant-${m.id}`}
-              checked={participantIds.includes(m.id)}
-              onCheckedChange={(checked) => toggle(m.id, checked === true)}
-            />
-            <Label htmlFor={`participant-${m.id}`}>{m.name}</Label>
-          </div>
-        ))}
-        {errors.participantIds && (
-          <p className="text-destructive text-sm">{errors.participantIds.message}</p>
-        )}
-      </fieldset>
-      {error !== null && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(error)}
-        </p>
-      )}
+      <ParticipantsFieldset
+        members={members}
+        value={participantIds}
+        onToggle={toggle}
+        error={errors.participantIds?.message}
+        idPrefix="participant"
+      />
+      <FormError error={error} />
       <Button type="submit" disabled={update.isPending}>
         Spara
       </Button>

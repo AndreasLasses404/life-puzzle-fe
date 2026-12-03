@@ -1,6 +1,6 @@
 import type { TransferResponse } from '@/shared/api/types'
 import { formatSek } from '@/shared/domain/money'
-import { UNKNOWN_MEMBER } from '../memberNames'
+import { nameOf } from '@/features/members/memberNames'
 
 interface Props {
   transfers: TransferResponse[]
@@ -20,7 +20,7 @@ export function TransferStrip({ transfers, memberNames, onOpen }: Props) {
       ) : (
         transfers.map((t) => (
           <span key={`${t.fromMemberId}-${t.toMemberId}`} className="flex justify-between">
-            <span>{`${memberNames.get(t.fromMemberId) ?? UNKNOWN_MEMBER} → ${memberNames.get(t.toMemberId) ?? UNKNOWN_MEMBER}`}</span>
+            <span>{`${nameOf(memberNames, t.fromMemberId)} → ${nameOf(memberNames, t.toMemberId)}`}</span>
             <span className="tabular-nums">{formatSek(t.amount)}</span>
           </span>
         ))

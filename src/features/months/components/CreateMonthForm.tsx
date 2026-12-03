@@ -2,11 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useMembers } from '@/features/members/api/useMembers'
-import { memberNameMap, UNKNOWN_MEMBER } from '@/features/settlement/memberNames'
+import { ParticipantsFieldset } from '@/features/members/components/ParticipantsFieldset'
+import { memberNameMap, nameOf } from '@/features/members/memberNames'
 import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import { formatAmountForInput, positiveAmountSchema } from '@/shared/domain/money'
-import { formatYearMonth, monthName, type YearMonth } from '@/shared/domain/yearMonth'
-import { errorMessage } from '@/shared/i18n/errorMessages'
+import { formatYearMonth, type YearMonth } from '@/shared/domain/yearMonth'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
+import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
@@ -33,11 +35,20 @@ export function CreateMonthForm({ householdId, ym, onCancel }: Props) {
   const members = useMembers(householdId)
   const source = months.data ? findSourceMonth(months.data, ym) : null
   const sourceDetail = useMonthDetail(householdId, source?.id)
-  const error = months.error ?? members.error ?? sourceDetail.error
   const ready = months.data && members.data && (source === null || sourceDetail.data)
 
-  if (error) return <p role="alert">{errorMessage(error)}</p>
-  if (!ready) return <Skeleton className="h-40 w-full" aria-label="Laddar" />
+  // Only fail when needed data is missing: a failed background refetch must not unmount the form.
+  if (!ready) {
+    const failed = [months, members, sourceDetail].filter((q) => q.error && !q.data)
+    if (failed.length > 0)
+      return (
+        <ErrorRetry
+          error={failed[0]?.error}
+          onRetry={() => failed.forEach((q) => void q.refetch())}
+        />
+      )
+    return <Skeleton className="h-40 w-full" aria-label="Laddar" />
+  }
   return (
     <CreateMonthFormBody
       householdId={householdId}
@@ -135,14 +146,10 @@ function CreateMonthFormBody({ householdId, ym, members, source, onCancel }: Bod
         </p>
         <ul className="flex flex-col gap-1">
           {failed.map((c) => (
-            <li key={c.key}>{`${c.description} (${names.get(c.memberId) ?? UNKNOWN_MEMBER})`}</li>
+            <li key={c.key}>{`${c.description} (${nameOf(names, c.memberId)})`}</li>
           ))}
         </ul>
-        {error !== null && (
-          <p role="alert" className="text-destructive text-sm">
-            {errorMessage(error)}
-          </p>
-        )}
+        <FormError error={error} />
         <div className="flex gap-2">
           <Button type="button" disabled={creator.isPending} onClick={() => void retry(failed)}>
             Försök igen
@@ -155,7 +162,7 @@ function CreateMonthFormBody({ householdId, ym, members, source, onCancel }: Bod
     )
   }
 
-  const sourceLabel = source ? `Kopiera från ${monthName(source.month)}` : null
+  const sourceLabel = source ? `Kopiera från ${formatYearMonth(source)}` : null
   return (
     <form
       onSubmit={(e) => void handleSubmit(submit)(e)}
@@ -176,22 +183,13 @@ function CreateMonthFormBody({ householdId, ym, members, source, onCancel }: Bod
           <p className="text-destructive text-sm">{errors.foodBudget.message}</p>
         )}
       </div>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Deltagare</legend>
-        {members.map((m) => (
-          <div key={m.id} className="flex items-center gap-2">
-            <Checkbox
-              id={`new-participant-${m.id}`}
-              checked={participantIds.includes(m.id)}
-              onCheckedChange={(checked) => toggleParticipant(m.id, checked === true)}
-            />
-            <Label htmlFor={`new-participant-${m.id}`}>{m.name}</Label>
-          </div>
-        ))}
-        {errors.participantIds && (
-          <p className="text-destructive text-sm">{errors.participantIds.message}</p>
-        )}
-      </fieldset>
+      <ParticipantsFieldset
+        members={members}
+        value={participantIds}
+        onToggle={toggleParticipant}
+        error={errors.participantIds?.message}
+        idPrefix="new-participant"
+      />
       {sourceLabel && (
         <fieldset className="flex flex-col gap-4" aria-label={sourceLabel}>
           <legend className="text-sm font-medium">{sourceLabel}</legend>
@@ -215,11 +213,7 @@ function CreateMonthFormBody({ householdId, ym, members, source, onCancel }: Bod
           />
         </fieldset>
       )}
-      {error !== null && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(error)}
-        </p>
-      )}
+      <FormError error={error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={creator.isPending}>
           Skapa månad
@@ -248,7 +242,7 @@ function ChecklistGroup({ title, rows, names, texts, rowErrors, onToggle, onEdit
     <div className="flex flex-col gap-2">
       <h3 className="text-muted-foreground text-sm">{title}</h3>
       {rows.map((c) => {
-        const memberName = names.get(c.memberId) ?? UNKNOWN_MEMBER
+        const memberName = nameOf(names, c.memberId)
         const errorId = `row-error-${c.key}`
         return (
           <div key={c.key} className="flex flex-col gap-1">

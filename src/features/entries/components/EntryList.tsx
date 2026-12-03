@@ -1,6 +1,6 @@
 import type { MonthEntryResponse } from '@/shared/api/types'
 import { formatSek } from '@/shared/domain/money'
-import { UNKNOWN_MEMBER } from '@/features/settlement/memberNames'
+import { nameOf } from '@/features/members/memberNames'
 
 interface Props {
   entries: MonthEntryResponse[]
@@ -19,7 +19,7 @@ export function EntryList({ entries, memberNames, emptyText, onSelect }: Props) 
           <>
             <span className="flex-1 text-left">{entry.description}</span>
             <span className="text-sm text-muted-foreground">
-              {memberNames.get(entry.memberId) ?? UNKNOWN_MEMBER}
+              {nameOf(memberNames, entry.memberId)}
             </span>
             <span className="tabular-nums">{formatSek(entry.amount)}</span>
           </>

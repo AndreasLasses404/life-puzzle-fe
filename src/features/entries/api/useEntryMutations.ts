@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ApiError, unwrap } from '@/shared/api/apiError'
+import { unwrap } from '@/shared/api/apiError'
 import { useApi } from '@/shared/api/useApi'
+import { invalidateMonthsOn404 } from '@/features/months/api/invalidateMonthsOn404'
 import { monthKeys } from '@/features/months/api/monthKeys'
 import type { EntryKind } from '../entryKind'
 
@@ -19,12 +20,7 @@ function useEntryMutationOptions(householdId: string, monthId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: monthKeys.detail(householdId, monthId) })
     },
-    onError: (error: unknown) => {
-      // The entry or month is gone: refresh the list (a prefix of the detail key) too.
-      if (error instanceof ApiError && error.status === 404) {
-        void queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) })
-      }
-    },
+    onError: (error: unknown) => invalidateMonthsOn404(queryClient, householdId, error),
   }
 }
 

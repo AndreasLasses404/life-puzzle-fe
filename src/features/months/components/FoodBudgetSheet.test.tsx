@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
 import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
-import { mockHouseholdData } from '@/test/msw/layoutHandlers'
+import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
@@ -56,6 +56,23 @@ describe('FoodBudgetSheet', () => {
       expect(calls).toEqual([{ foodBudget: 9000, participantIds: [ids.erik, ids.anna] }]),
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('a 404 closes the sheet, toasts "Hittades inte." and refetches the months list', async () => {
+    const listCalls = vi.fn()
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/months`, () => {
+        listCalls()
+        return HttpResponse.json(page([monthDec2026]))
+      }),
+    )
+    capturePut(404)
+    const dialog = await openSheet()
+    const before = listCalls.mock.calls.length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+    expect(await screen.findByText('Hittades inte.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(listCalls.mock.calls.length).toBeGreaterThan(before))
   })
 
   it('409 Month.ParticipantHasEntries shows its message inline and keeps the sheet open', async () => {

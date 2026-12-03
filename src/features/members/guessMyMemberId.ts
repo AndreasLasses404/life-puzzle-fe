@@ -1,14 +1,15 @@
 import type { MemberResponse } from '@/shared/api/types'
 import type { AuthUser } from '@/shared/auth/AuthContext'
+import { getItem, setItem } from '@/shared/lib/safeStorage'
 
 const storageKey = (householdId: string) => `lp.lastMember.${householdId}`
 
 export function getLastChosenMember(householdId: string): string | null {
-  return localStorage.getItem(storageKey(householdId))
+  return getItem(storageKey(householdId))
 }
 
 export function setLastChosenMember(householdId: string, memberId: string): void {
-  localStorage.setItem(storageKey(householdId), memberId)
+  setItem(storageKey(householdId), memberId)
 }
 
 export function guessMyMemberId(

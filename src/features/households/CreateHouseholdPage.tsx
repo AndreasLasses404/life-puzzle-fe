@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/shared/api/apiError'
 import { currentYearMonth, toRouteParam } from '@/shared/domain/yearMonth'
 import { errorMessage } from '@/shared/i18n/errorMessages'
+import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
@@ -62,11 +63,7 @@ export function CreateHouseholdPage() {
           <Button type="submit" disabled={create.isPending}>
             Skapa hushåll
           </Button>
-          {serverError !== null && (
-            <p role="alert" className="text-destructive text-sm">
-              {errorMessage(serverError)}
-            </p>
-          )}
+          <FormError error={serverError} />
         </form>
       )}
     </main>

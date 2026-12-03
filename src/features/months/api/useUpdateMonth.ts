@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { unwrap } from '@/shared/api/apiError'
 import { useApi } from '@/shared/api/useApi'
+import { invalidateMonthsOn404 } from './invalidateMonthsOn404'
 import { monthKeys } from './monthKeys'
 
 export interface UpdateMonthInput {
@@ -24,5 +25,6 @@ export function useUpdateMonth(householdId: string, monthId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) })
     },
+    onError: (error: unknown) => invalidateMonthsOn404(queryClient, householdId, error),
   })
 }

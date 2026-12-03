@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
 import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
 import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
@@ -43,6 +43,9 @@ function captureRequest(
 }
 
 describe('EntrySheet', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
   beforeEach(() => {
     localStorage.clear()
     mockHouseholdData({ months: [monthDec2026] })
@@ -118,6 +121,41 @@ describe('EntrySheet', () => {
     await waitFor(() =>
       expect(calls).toEqual([{ memberId: ids.erik, description: 'Hyra', amount: 12500 }]),
     )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('editing an entry pre-fills the amount with a decimal comma', async () => {
+    mockHouseholdData({
+      months: [
+        {
+          ...monthDec2026,
+          expenses: monthDec2026.expenses.map((e) =>
+            e.id === ids.rentErik ? { ...e, amount: 1240.5 } : e,
+          ),
+        },
+      ],
+    })
+    await openMonth()
+    const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
+    await userEvent.click(within(panel).getByRole('button', { name: /Hyra/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Ändra utgift' })
+    expect(within(dialog).getByLabelText('Belopp')).toHaveValue('1240,50')
+  })
+
+  it('opens and submits even when localStorage throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const calls = captureRequest('post', 'expenses', 201, undefined)
+    const dialog = await openAddSheet()
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Erik' }))
+    await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
+    await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
