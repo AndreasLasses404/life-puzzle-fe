@@ -2,7 +2,7 @@ import { ApiError } from '@/shared/api/apiError'
 
 const GENERIC = 'Något gick fel. Försök igen.'
 
-const byCode: Record<string, string> = {
+export const errorMessagesByCode: Record<string, string> = {
   'Entry.MemberNotParticipant': 'Medlemmen deltar inte i den här månaden.',
   'Household.CreationNotAllowed': 'Du har inte blivit inbjuden till något hushåll än.',
   'Household.NotFound': 'Hushållet hittades inte.',
@@ -27,7 +27,8 @@ const byCode: Record<string, string> = {
 
 export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return GENERIC
-  if (error.errorCode && Object.hasOwn(byCode, error.errorCode)) return byCode[error.errorCode]
+  if (error.errorCode && Object.hasOwn(errorMessagesByCode, error.errorCode))
+    return errorMessagesByCode[error.errorCode]
   if (error.status === 404) return 'Hittades inte.'
   if (error.status === 403) return 'Du har inte behörighet.'
   return GENERIC

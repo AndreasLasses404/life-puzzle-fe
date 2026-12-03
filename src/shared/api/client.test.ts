@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { server } from '@/test/msw/server'
+import { unwrap } from './apiError'
 import { createApiClient } from './client'
 
 const baseUrl = 'http://api.test'
@@ -64,5 +65,27 @@ describe('createApiClient', () => {
     expect(result.response.status).toBe(401)
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
     expect(calls).toBe(1)
+  })
+
+  it('surfaces a 409 problem+json body through GET and unwrap', async () => {
+    server.use(
+      http.get(`${baseUrl}/api/households`, () =>
+        HttpResponse.json(
+          { status: 409, title: 'Conflict', errorCode: 'Month.AlreadyExists' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    )
+    const client = createApiClient({
+      baseUrl,
+      getToken: () => Promise.resolve('t'),
+      onUnauthorized: vi.fn(),
+    })
+
+    const result = await client.GET('/api/households')
+
+    expect(() => unwrap(result)).toThrowError(
+      expect.objectContaining({ status: 409, errorCode: 'Month.AlreadyExists' }),
+    )
   })
 })

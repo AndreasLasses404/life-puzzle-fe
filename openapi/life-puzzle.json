@@ -2029,6 +2029,7 @@
       },
       "CreateMonthEntryRequest": {
         "required": [
+          "amount",
           "description",
           "memberId"
         ],
@@ -2051,6 +2052,11 @@
         "additionalProperties": false
       },
       "CreateMonthRequest": {
+        "required": [
+          "foodBudget",
+          "month",
+          "year"
+        ],
         "type": "object",
         "properties": {
           "year": {
@@ -2081,6 +2087,12 @@
         "additionalProperties": false
       },
       "HouseholdResponse": {
+        "required": [
+          "createdAtUtc",
+          "id",
+          "name",
+          "role"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2088,12 +2100,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "role": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "createdAtUtc": {
             "type": "string",
@@ -2108,14 +2118,20 @@
         "additionalProperties": false
       },
       "HouseholdResponsePagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HouseholdResponse"
-            },
-            "nullable": true
+            }
           },
           "page": {
             "type": "integer",
@@ -2138,6 +2154,9 @@
         "additionalProperties": false
       },
       "HttpValidationProblemDetails": {
+        "required": [
+          "errors"
+        ],
         "type": "object",
         "properties": {
           "type": {
@@ -2168,13 +2187,18 @@
               "items": {
                 "type": "string"
               }
-            },
-            "nullable": true
+            }
           }
         },
         "additionalProperties": {}
       },
       "InvitationResponse": {
+        "required": [
+          "createdAtUtc",
+          "email",
+          "householdId",
+          "id"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2186,8 +2210,7 @@
             "format": "uuid"
           },
           "email": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "memberId": {
             "type": "string",
@@ -2202,14 +2225,20 @@
         "additionalProperties": false
       },
       "InvitationResponsePagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InvitationResponse"
-            },
-            "nullable": true
+            }
           },
           "page": {
             "type": "integer",
@@ -2232,6 +2261,14 @@
         "additionalProperties": false
       },
       "MemberResponse": {
+        "required": [
+          "createdAtUtc",
+          "householdId",
+          "id",
+          "isLinked",
+          "name",
+          "role"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2243,12 +2280,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "role": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "isLinked": {
             "type": "boolean"
@@ -2266,14 +2301,20 @@
         "additionalProperties": false
       },
       "MemberResponsePagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MemberResponse"
-            },
-            "nullable": true
+            }
           },
           "page": {
             "type": "integer",
@@ -2296,6 +2337,15 @@
         "additionalProperties": false
       },
       "MemberSettlementResponse": {
+        "required": [
+          "foodAccountTransfer",
+          "leftOver",
+          "leftOverAfterTransfers",
+          "memberId",
+          "name",
+          "totalExpenses",
+          "totalIncome"
+        ],
         "type": "object",
         "properties": {
           "memberId": {
@@ -2303,8 +2353,7 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "totalIncome": {
             "type": "number",
@@ -2330,6 +2379,18 @@
         "additionalProperties": false
       },
       "MonthDetailResponse": {
+        "required": [
+          "createdAtUtc",
+          "expenses",
+          "foodBudget",
+          "householdId",
+          "id",
+          "incomes",
+          "month",
+          "participantIds",
+          "settlement",
+          "year"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2357,22 +2418,19 @@
             "items": {
               "type": "string",
               "format": "uuid"
-            },
-            "nullable": true
+            }
           },
           "incomes": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MonthEntryResponse"
-            },
-            "nullable": true
+            }
           },
           "expenses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MonthEntryResponse"
-            },
-            "nullable": true
+            }
           },
           "settlement": {
             "$ref": "#/components/schemas/SettlementResponse"
@@ -2390,6 +2448,14 @@
         "additionalProperties": false
       },
       "MonthEntryResponse": {
+        "required": [
+          "amount",
+          "createdAtUtc",
+          "description",
+          "id",
+          "memberId",
+          "monthId"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2405,8 +2471,7 @@
             "format": "uuid"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "amount": {
             "type": "number",
@@ -2425,14 +2490,20 @@
         "additionalProperties": false
       },
       "MonthEntryResponsePagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MonthEntryResponse"
-            },
-            "nullable": true
+            }
           },
           "page": {
             "type": "integer",
@@ -2455,6 +2526,15 @@
         "additionalProperties": false
       },
       "MonthResponse": {
+        "required": [
+          "createdAtUtc",
+          "foodBudget",
+          "householdId",
+          "id",
+          "month",
+          "participantIds",
+          "year"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2482,8 +2562,7 @@
             "items": {
               "type": "string",
               "format": "uuid"
-            },
-            "nullable": true
+            }
           },
           "createdAtUtc": {
             "type": "string",
@@ -2498,14 +2577,20 @@
         "additionalProperties": false
       },
       "MonthResponsePagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MonthResponse"
-            },
-            "nullable": true
+            }
           },
           "page": {
             "type": "integer",
@@ -2528,6 +2613,12 @@
         "additionalProperties": false
       },
       "MyInvitationResponse": {
+        "required": [
+          "createdAtUtc",
+          "householdId",
+          "householdName",
+          "id"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -2539,8 +2630,7 @@
             "format": "uuid"
           },
           "householdName": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "createdAtUtc": {
             "type": "string",
@@ -2550,14 +2640,20 @@
         "additionalProperties": false
       },
       "MyInvitationResponsePagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MyInvitationResponse"
-            },
-            "nullable": true
+            }
           },
           "page": {
             "type": "integer",
@@ -2607,6 +2703,11 @@
         "additionalProperties": {}
       },
       "SettlementResponse": {
+        "required": [
+          "foodSharePerMember",
+          "members",
+          "transfers"
+        ],
         "type": "object",
         "properties": {
           "foodSharePerMember": {
@@ -2617,20 +2718,23 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MemberSettlementResponse"
-            },
-            "nullable": true
+            }
           },
           "transfers": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TransferResponse"
-            },
-            "nullable": true
+            }
           }
         },
         "additionalProperties": false
       },
       "TransferResponse": {
+        "required": [
+          "amount",
+          "fromMemberId",
+          "toMemberId"
+        ],
         "type": "object",
         "properties": {
           "fromMemberId": {
@@ -2678,6 +2782,7 @@
       },
       "UpdateMonthEntryRequest": {
         "required": [
+          "amount",
           "description",
           "memberId"
         ],
@@ -2701,6 +2806,7 @@
       },
       "UpdateMonthRequest": {
         "required": [
+          "foodBudget",
           "participantIds"
         ],
         "type": "object",

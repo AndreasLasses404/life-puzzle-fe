@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api/apiError'
-import { errorMessage } from './errorMessages'
+import { errorMessage, errorMessagesByCode } from './errorMessages'
 
 describe('errorMessage', () => {
   it('returns Swedish text for Member.InUse', () => {
@@ -28,5 +28,11 @@ describe('errorMessage', () => {
   it('returns the generic text for network errors and unknown values', () => {
     expect(errorMessage(new TypeError('Failed to fetch'))).toBe('Något gick fel. Försök igen.')
     expect(errorMessage('x')).toBe('Något gick fel. Försök igen.')
+  })
+
+  it('has a non-empty message for every code in the table', () => {
+    for (const [code, message] of Object.entries(errorMessagesByCode)) {
+      expect(message.trim(), code).not.toBe('')
+    }
   })
 })

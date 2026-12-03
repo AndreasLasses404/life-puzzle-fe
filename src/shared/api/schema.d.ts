@@ -281,37 +281,37 @@ export interface components {
             memberId: string;
             description: string;
             /** Format: double */
-            amount?: number;
+            amount: number;
         };
         CreateMonthRequest: {
             /** Format: int32 */
-            year?: number;
+            year: number;
             /** Format: int32 */
-            month?: number;
+            month: number;
             /** Format: double */
-            foodBudget?: number;
+            foodBudget: number;
             participantIds?: string[] | null;
         };
         HouseholdResponse: {
             /** Format: uuid */
-            id?: string;
-            name?: string | null;
-            role?: string | null;
+            id: string;
+            name: string;
+            role: string;
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
         };
         HouseholdResponsePagedResponse: {
-            items?: components["schemas"]["HouseholdResponse"][] | null;
+            items: components["schemas"]["HouseholdResponse"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalCount?: number;
+            totalCount: number;
             /** Format: int32 */
-            readonly totalPages?: number;
+            readonly totalPages: number;
         };
         HttpValidationProblemDetails: {
             type?: string | null;
@@ -320,166 +320,166 @@ export interface components {
             status?: number | null;
             detail?: string | null;
             instance?: string | null;
-            errors?: {
+            errors: {
                 [key: string]: string[];
-            } | null;
+            };
         } & {
             [key: string]: unknown;
         };
         InvitationResponse: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            householdId?: string;
-            email?: string | null;
+            householdId: string;
+            email: string;
             /** Format: uuid */
             memberId?: string | null;
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
         };
         InvitationResponsePagedResponse: {
-            items?: components["schemas"]["InvitationResponse"][] | null;
+            items: components["schemas"]["InvitationResponse"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalCount?: number;
+            totalCount: number;
             /** Format: int32 */
-            readonly totalPages?: number;
+            readonly totalPages: number;
         };
         MemberResponse: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            householdId?: string;
-            name?: string | null;
-            role?: string | null;
-            isLinked?: boolean;
+            householdId: string;
+            name: string;
+            role: string;
+            isLinked: boolean;
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
         };
         MemberResponsePagedResponse: {
-            items?: components["schemas"]["MemberResponse"][] | null;
+            items: components["schemas"]["MemberResponse"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalCount?: number;
+            totalCount: number;
             /** Format: int32 */
-            readonly totalPages?: number;
+            readonly totalPages: number;
         };
         MemberSettlementResponse: {
             /** Format: uuid */
-            memberId?: string;
-            name?: string | null;
+            memberId: string;
+            name: string;
             /** Format: double */
-            totalIncome?: number;
+            totalIncome: number;
             /** Format: double */
-            totalExpenses?: number;
+            totalExpenses: number;
             /** Format: double */
-            foodAccountTransfer?: number;
+            foodAccountTransfer: number;
             /** Format: double */
-            leftOver?: number;
+            leftOver: number;
             /** Format: double */
-            leftOverAfterTransfers?: number;
+            leftOverAfterTransfers: number;
         };
         MonthDetailResponse: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            householdId?: string;
+            householdId: string;
             /** Format: int32 */
-            year?: number;
+            year: number;
             /** Format: int32 */
-            month?: number;
+            month: number;
             /** Format: double */
-            foodBudget?: number;
-            participantIds?: string[] | null;
-            incomes?: components["schemas"]["MonthEntryResponse"][] | null;
-            expenses?: components["schemas"]["MonthEntryResponse"][] | null;
-            settlement?: components["schemas"]["SettlementResponse"];
+            foodBudget: number;
+            participantIds: string[];
+            incomes: components["schemas"]["MonthEntryResponse"][];
+            expenses: components["schemas"]["MonthEntryResponse"][];
+            settlement: components["schemas"]["SettlementResponse"];
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
         };
         MonthEntryResponse: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            monthId?: string;
+            monthId: string;
             /** Format: uuid */
-            memberId?: string;
-            description?: string | null;
+            memberId: string;
+            description: string;
             /** Format: double */
-            amount?: number;
+            amount: number;
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
         };
         MonthEntryResponsePagedResponse: {
-            items?: components["schemas"]["MonthEntryResponse"][] | null;
+            items: components["schemas"]["MonthEntryResponse"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalCount?: number;
+            totalCount: number;
             /** Format: int32 */
-            readonly totalPages?: number;
+            readonly totalPages: number;
         };
         MonthResponse: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            householdId?: string;
+            householdId: string;
             /** Format: int32 */
-            year?: number;
+            year: number;
             /** Format: int32 */
-            month?: number;
+            month: number;
             /** Format: double */
-            foodBudget?: number;
-            participantIds?: string[] | null;
+            foodBudget: number;
+            participantIds: string[];
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
         };
         MonthResponsePagedResponse: {
-            items?: components["schemas"]["MonthResponse"][] | null;
+            items: components["schemas"]["MonthResponse"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalCount?: number;
+            totalCount: number;
             /** Format: int32 */
-            readonly totalPages?: number;
+            readonly totalPages: number;
         };
         MyInvitationResponse: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            householdId?: string;
-            householdName?: string | null;
+            householdId: string;
+            householdName: string;
             /** Format: date-time */
-            createdAtUtc?: string;
+            createdAtUtc: string;
         };
         MyInvitationResponsePagedResponse: {
-            items?: components["schemas"]["MyInvitationResponse"][] | null;
+            items: components["schemas"]["MyInvitationResponse"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalCount?: number;
+            totalCount: number;
             /** Format: int32 */
-            readonly totalPages?: number;
+            readonly totalPages: number;
         };
         ProblemDetails: {
             type?: string | null;
@@ -493,17 +493,17 @@ export interface components {
         };
         SettlementResponse: {
             /** Format: double */
-            foodSharePerMember?: number;
-            members?: components["schemas"]["MemberSettlementResponse"][] | null;
-            transfers?: components["schemas"]["TransferResponse"][] | null;
+            foodSharePerMember: number;
+            members: components["schemas"]["MemberSettlementResponse"][];
+            transfers: components["schemas"]["TransferResponse"][];
         };
         TransferResponse: {
             /** Format: uuid */
-            fromMemberId?: string;
+            fromMemberId: string;
             /** Format: uuid */
-            toMemberId?: string;
+            toMemberId: string;
             /** Format: double */
-            amount?: number;
+            amount: number;
         };
         UpdateHouseholdRequest: {
             name: string;
@@ -516,11 +516,11 @@ export interface components {
             memberId: string;
             description: string;
             /** Format: double */
-            amount?: number;
+            amount: number;
         };
         UpdateMonthRequest: {
             /** Format: double */
-            foodBudget?: number;
+            foodBudget: number;
             participantIds: string[];
         };
     };
