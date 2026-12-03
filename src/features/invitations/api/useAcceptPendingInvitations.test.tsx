@@ -37,9 +37,11 @@ describe('useAcceptPendingInvitations', () => {
   it('accepts invitations sequentially, once per signed-in user, even across remounts', async () => {
     const accepted: string[] = []
     let listCalls = 0
+    let listQuery = ''
     server.use(
-      http.get(`${API_BASE_URL}/api/me/invitations`, () => {
+      http.get(`${API_BASE_URL}/api/me/invitations`, ({ request }) => {
         listCalls++
+        listQuery = new URL(request.url).search
         return HttpResponse.json({
           items: [inv(1), inv(2)],
           page: 1,
@@ -71,5 +73,6 @@ describe('useAcceptPendingInvitations', () => {
     await userEvent.click(screen.getByRole('button', { name: 'toggle' }))
     await waitFor(() => expect(screen.getByText('done')).toBeInTheDocument())
     expect(listCalls).toBe(1)
+    expect(listQuery).toBe('?page=1&pageSize=100')
   })
 })

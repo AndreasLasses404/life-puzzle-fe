@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useParams } from 'react-router-dom'
@@ -109,5 +110,34 @@ describe('HomeRedirect', () => {
     mockHouseholds([])
     renderHome()
     expect(await screen.findByRole('heading', { name: 'Nytt hushåll' })).toBeInTheDocument()
+  })
+
+  it('still lists households when loading invitations fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    server.use(
+      http.get(`${API_BASE_URL}/api/me/invitations`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+      http.get(`${API_BASE_URL}/api/households`, () => HttpResponse.json(page([household]))),
+    )
+    renderHome()
+    expect(await screen.findByText(`/hushall/${household.id}/manad/2026-12`)).toBeInTheDocument()
+  })
+
+  it('shows an error with a retry button when listing households fails', async () => {
+    let fail = true
+    server.use(
+      http.get(`${API_BASE_URL}/api/me/invitations`, () => HttpResponse.json(page([]))),
+      http.get(`${API_BASE_URL}/api/households`, () =>
+        fail
+          ? HttpResponse.json({ status: 500 }, { status: 500 })
+          : HttpResponse.json(page([household])),
+      ),
+    )
+    renderHome()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Något gick fel. Försök igen.')
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Försök igen' }))
+    expect(await screen.findByText(`/hushall/${household.id}/manad/2026-12`)).toBeInTheDocument()
   })
 })

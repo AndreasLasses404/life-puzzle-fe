@@ -1,9 +1,18 @@
 const STORAGE_KEY = 'lp.lastHouseholdId'
 
+// Storage can be unavailable (private mode, quota, blocked); the preference is optional.
 export function getLastHouseholdId(): string | null {
-  return localStorage.getItem(STORAGE_KEY)
+  try {
+    return localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
 }
 
 export function setLastHouseholdId(id: string): void {
-  localStorage.setItem(STORAGE_KEY, id)
+  try {
+    localStorage.setItem(STORAGE_KEY, id)
+  } catch {
+    // ignore
+  }
 }

@@ -21,7 +21,9 @@ export function useAcceptPendingInvitations(): { done: boolean } {
     retry: false,
     queryFn: async () => {
       try {
-        const { items } = unwrap(await api.GET('/api/me/invitations'))
+        const { items } = unwrap(
+          await api.GET('/api/me/invitations', { params: { query: { page: 1, pageSize: 100 } } }),
+        )
         for (const { id } of items) {
           try {
             unwrap(

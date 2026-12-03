@@ -1,6 +1,8 @@
 import { Navigate } from 'react-router-dom'
 import { useAcceptPendingInvitations } from '@/features/invitations/api/useAcceptPendingInvitations'
 import { currentYearMonth, toRouteParam } from '@/shared/domain/yearMonth'
+import { errorMessage } from '@/shared/i18n/errorMessages'
+import { Button } from '@/shared/ui/button'
 import { useHouseholds } from './api/useHouseholds'
 import { getLastHouseholdId } from './lastHousehold'
 
@@ -15,7 +17,14 @@ export function HomeRedirect() {
 }
 
 function RedirectToHousehold() {
-  const { data: households } = useHouseholds()
+  const { data: households, error, refetch } = useHouseholds()
+  if (error)
+    return (
+      <div className="flex flex-col items-start gap-4 p-6">
+        <p role="alert">{errorMessage(error)}</p>
+        <Button onClick={() => void refetch()}>Försök igen</Button>
+      </div>
+    )
   if (!households) return <Loading />
 
   const target = households.find((h) => h.id === getLastHouseholdId()) ?? households[0]
