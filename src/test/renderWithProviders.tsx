@@ -10,6 +10,7 @@ import {
 import { createQueryClient } from '@/app/queryClient'
 import { ApiProvider } from '@/shared/api/ApiProvider'
 import type { AuthContextValue } from '@/shared/auth/AuthContext'
+import { Toaster } from '@/shared/ui/sonner'
 import { FakeAuthProvider } from './FakeAuthProvider'
 import { API_BASE_URL } from './msw/fixtures'
 
@@ -33,6 +34,7 @@ export function renderWithProviders(
     <QueryClientProvider client={queryClient}>
       <FakeAuthProvider overrides={auth}>
         <ApiProvider baseUrl={API_BASE_URL}>{content}</ApiProvider>
+        <Toaster />
       </FakeAuthProvider>
     </QueryClientProvider>,
   )

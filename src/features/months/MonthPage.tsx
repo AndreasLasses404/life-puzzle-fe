@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { EntryList } from '@/features/entries/components/EntryList'
+import { EntrySheet, type EntrySheetInitial } from '@/features/entries/components/EntrySheet'
+import type { EntryKind } from '@/features/entries/entryKind'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { useMembers } from '@/features/members/api/useMembers'
 import { SettlementView } from '@/features/settlement/components/SettlementView'
 import { TransferStrip } from '@/features/settlement/components/TransferStrip'
 import { memberNameMap } from '@/features/settlement/memberNames'
-import type { MonthDetailResponse } from '@/shared/api/types'
+import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import {
   currentYearMonth,
   formatYearMonth,
@@ -25,7 +27,6 @@ import { MonthHeader } from './components/MonthHeader'
 type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
 
 interface MonthPageProps {
-  onAdd?: () => void
   onEditFoodBudget?: () => void
 }
 
@@ -56,7 +57,6 @@ function ListSkeleton() {
 function MonthView({
   householdId,
   ym,
-  onAdd,
   onEditFoodBudget,
 }: MonthPageProps & { householdId: string; ym: YearMonth }) {
   const lookup = useMonthByYearMonth(householdId, ym)
@@ -83,27 +83,47 @@ function MonthView({
         </div>
       )}
       {month && !namesPending && (
-        <MonthContent memberNames={memberNameMap(members.data ?? [])} month={month} onAdd={onAdd} />
+        <MonthContent
+          householdId={householdId}
+          members={members.data ?? []}
+          memberNames={memberNameMap(members.data ?? [])}
+          month={month}
+        />
       )}
     </div>
   )
 }
 
 function MonthContent({
+  householdId,
+  members,
   memberNames,
   month,
-  onAdd,
 }: {
+  householdId: string
+  members: MemberResponse[]
   memberNames: Map<string, string>
   month: MonthDetailResponse
-  onAdd?: () => void
 }) {
   const [tab, setTab] = useState<TabValue>('utgifter')
+  const [sheet, setSheet] = useState<{ initial: EntrySheetInitial; open: boolean } | null>(null)
+  const openSheet = (initial: EntrySheetInitial) => setSheet({ initial, open: true })
+  const add = (kind: EntryKind) => () => openSheet({ kind })
   const expenses = (
-    <EntryList entries={month.expenses} memberNames={memberNames} emptyText="Inga utgifter än" />
+    <EntryList
+      entries={month.expenses}
+      memberNames={memberNames}
+      emptyText="Inga utgifter än"
+      onSelect={(entry) => openSheet({ kind: 'expense', entry })}
+    />
   )
   const incomes = (
-    <EntryList entries={month.incomes} memberNames={memberNames} emptyText="Inga inkomster än" />
+    <EntryList
+      entries={month.incomes}
+      memberNames={memberNames}
+      emptyText="Inga inkomster än"
+      onSelect={(entry) => openSheet({ kind: 'income', entry })}
+    />
   )
   const settlement = <SettlementView settlement={month.settlement} memberNames={memberNames} />
 
@@ -135,7 +155,7 @@ function MonthContent({
           type="button"
           size="icon"
           aria-label="Lägg till"
-          onClick={onAdd}
+          onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
           className="fixed right-4 bottom-4 size-14 rounded-full text-2xl shadow-lg"
         >
           +
@@ -145,14 +165,14 @@ function MonthContent({
         <section aria-label="Inkomster" className="flex flex-col gap-2">
           <h2 className="font-medium">Inkomster</h2>
           {incomes}
-          <Button type="button" variant="outline">
+          <Button type="button" variant="outline" onClick={add('income')}>
             + Lägg till
           </Button>
         </section>
         <section aria-label="Utgifter" className="flex flex-col gap-2">
           <h2 className="font-medium">Utgifter</h2>
           {expenses}
-          <Button type="button" variant="outline">
+          <Button type="button" variant="outline" onClick={add('expense')}>
             + Lägg till
           </Button>
         </section>
@@ -161,6 +181,16 @@ function MonthContent({
           {settlement}
         </section>
       </div>
+      {sheet && (
+        <EntrySheet
+          householdId={householdId}
+          month={month}
+          members={members}
+          initial={sheet.initial}
+          open={sheet.open}
+          onOpenChange={(open) => setSheet((prev) => prev && { ...prev, open })}
+        />
+      )}
     </>
   )
 }
