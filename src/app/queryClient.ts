@@ -17,6 +17,8 @@ export function createQueryClient({ queryRetry = 1 }: { queryRetry?: number } = 
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
         if (mutation.meta?.silent) return
+        // A 401 signs the user out, so a toast would only add noise.
+        if (error instanceof ApiError && error.status === 401) return
         toast.error(errorMessage(error))
       },
     }),

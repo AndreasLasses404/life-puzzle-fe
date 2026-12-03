@@ -1,4 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { useAuth } from '@/shared/auth/useAuth'
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
@@ -37,6 +40,27 @@ function SecondProbe() {
   return null
 }
 
+function CacheProbe() {
+  const queryClient = useQueryClient()
+  const { signOut, signIn } = useAuth()
+  const [cached, setCached] = useState('?')
+  return (
+    <>
+      <button onClick={() => queryClient.setQueryData(['households'], ['user A data'])}>
+        fyll
+      </button>
+      <button onClick={() => void signOut()}>ut</button>
+      <button onClick={() => void signIn()}>in</button>
+      <button
+        onClick={() => setCached(String(queryClient.getQueryData(['households']) !== undefined))}
+      >
+        läs
+      </button>
+      <p>cache: {cached}</p>
+    </>
+  )
+}
+
 const routes = [
   { path: '/logga-in', element: <SignInPage /> },
   { element: <RequireAuth />, children: [{ path: '/', element: <TwoProbes /> }] },
@@ -68,5 +92,18 @@ describe('ApiProvider', () => {
     expect(await screen.findByRole('heading', { name: 'Life Puzzle' })).toBeInTheDocument()
     await waitFor(() => expect(signOut).toHaveBeenCalled())
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears cached data on sign-out so the next user never sees it', async () => {
+    renderWithProviders(null, { routes: [{ path: '/', element: <CacheProbe /> }] })
+
+    await userEvent.click(screen.getByRole('button', { name: 'fyll' }))
+    await userEvent.click(screen.getByRole('button', { name: 'läs' }))
+    expect(screen.getByText('cache: true')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'ut' }))
+    await userEvent.click(screen.getByRole('button', { name: 'in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'läs' }))
+    expect(screen.getByText('cache: false')).toBeInTheDocument()
   })
 })
