@@ -1,3 +1,166 @@
-export function MonthPage() {
-  return <h1>Månad</h1>
+import { useState } from 'react'
+import { Navigate, useParams } from 'react-router-dom'
+import { EntryList } from '@/features/entries/components/EntryList'
+import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
+import { useMembers } from '@/features/members/api/useMembers'
+import { SettlementView } from '@/features/settlement/components/SettlementView'
+import { TransferStrip } from '@/features/settlement/components/TransferStrip'
+import { memberNameMap } from '@/features/settlement/memberNames'
+import type { MonthDetailResponse } from '@/shared/api/types'
+import {
+  currentYearMonth,
+  formatYearMonth,
+  fromRouteParam,
+  toRouteParam,
+  type YearMonth,
+} from '@/shared/domain/yearMonth'
+import { errorMessage } from '@/shared/i18n/errorMessages'
+import { Button } from '@/shared/ui/button'
+import { Skeleton } from '@/shared/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { useMonthByYearMonth } from './api/useMonthByYearMonth'
+import { FoodBudgetLine } from './components/FoodBudgetLine'
+import { MonthHeader } from './components/MonthHeader'
+
+type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
+
+interface MonthPageProps {
+  onAdd?: () => void
+  onEditFoodBudget?: () => void
+}
+
+export function MonthPage(props: MonthPageProps) {
+  const { yearMonth = '' } = useParams()
+  const { id: householdId } = useCurrentHousehold()
+  const ym = fromRouteParam(yearMonth)
+  if (!ym) return <Navigate to={`../${toRouteParam(currentYearMonth())}`} relative="path" replace />
+  return <MonthView key={yearMonth} householdId={householdId} ym={ym} {...props} />
+}
+
+function MissingMonth({ ym }: { ym: YearMonth }) {
+  return (
+    <p className="py-8 text-center text-muted-foreground">{`${formatYearMonth(ym)} finns inte än`}</p>
+  )
+}
+
+function ListSkeleton() {
+  return (
+    <div className="flex flex-col gap-2 py-2" aria-busy="true" aria-label="Laddar">
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  )
+}
+
+function MonthView({
+  householdId,
+  ym,
+  onAdd,
+  onEditFoodBudget,
+}: MonthPageProps & { householdId: string; ym: YearMonth }) {
+  const lookup = useMonthByYearMonth(householdId, ym)
+  const members = useMembers(householdId)
+  const month = lookup.status === 'found' ? lookup.month : undefined
+  const namesPending = members.isPending && !members.error
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <MonthHeader householdId={householdId} ym={ym}>
+        {month && (
+          <FoodBudgetLine
+            foodBudget={month.foodBudget}
+            perPerson={month.settlement.foodSharePerMember}
+            onClick={onEditFoodBudget}
+          />
+        )}
+      </MonthHeader>
+      {(lookup.status === 'loading' || (month && namesPending)) && <ListSkeleton />}
+      {lookup.status === 'missing' && <MissingMonth ym={ym} />}
+      {lookup.status === 'error' && (
+        <div className="flex flex-col items-start gap-4">
+          <p role="alert">{errorMessage(lookup.error)}</p>
+          <Button onClick={lookup.refetch}>Försök igen</Button>
+        </div>
+      )}
+      {month && !namesPending && (
+        <MonthContent memberNames={memberNameMap(members.data ?? [])} month={month} onAdd={onAdd} />
+      )}
+    </div>
+  )
+}
+
+function MonthContent({
+  memberNames,
+  month,
+  onAdd,
+}: {
+  memberNames: Map<string, string>
+  month: MonthDetailResponse
+  onAdd?: () => void
+}) {
+  const [tab, setTab] = useState<TabValue>('utgifter')
+  const expenses = (
+    <EntryList entries={month.expenses} memberNames={memberNames} emptyText="Inga utgifter än" />
+  )
+  const incomes = (
+    <EntryList entries={month.incomes} memberNames={memberNames} emptyText="Inga inkomster än" />
+  )
+  const settlement = <SettlementView settlement={month.settlement} memberNames={memberNames} />
+
+  return (
+    <>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)} className="lg:hidden">
+        <TabsList className="w-full">
+          <TabsTrigger value="utgifter">Utgifter</TabsTrigger>
+          <TabsTrigger value="inkomster">Inkomster</TabsTrigger>
+          <TabsTrigger value="avrakning">Avräkning</TabsTrigger>
+        </TabsList>
+        <div className="sticky top-0 bg-background py-1">
+          <TransferStrip
+            transfers={month.settlement.transfers}
+            memberNames={memberNames}
+            onOpen={() => setTab('avrakning')}
+          />
+        </div>
+        <TabsContent value="utgifter" aria-label="Utgifter">
+          {expenses}
+        </TabsContent>
+        <TabsContent value="inkomster" aria-label="Inkomster">
+          {incomes}
+        </TabsContent>
+        <TabsContent value="avrakning" aria-label="Avräkning">
+          {settlement}
+        </TabsContent>
+        <Button
+          type="button"
+          size="icon"
+          aria-label="Lägg till"
+          onClick={onAdd}
+          className="fixed right-4 bottom-4 size-14 rounded-full text-2xl shadow-lg"
+        >
+          +
+        </Button>
+      </Tabs>
+      <div className="hidden gap-6 lg:grid lg:grid-cols-3">
+        <section aria-label="Inkomster" className="flex flex-col gap-2">
+          <h2 className="font-medium">Inkomster</h2>
+          {incomes}
+          <Button type="button" variant="outline">
+            + Lägg till
+          </Button>
+        </section>
+        <section aria-label="Utgifter" className="flex flex-col gap-2">
+          <h2 className="font-medium">Utgifter</h2>
+          {expenses}
+          <Button type="button" variant="outline">
+            + Lägg till
+          </Button>
+        </section>
+        <section aria-label="Avräkning" className="flex flex-col gap-2">
+          <h2 className="font-medium">Avräkning</h2>
+          {settlement}
+        </section>
+      </div>
+    </>
+  )
 }

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useParams } from 'react-router-dom'
 import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
+import { page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { HouseholdLayout } from './HouseholdLayout'
@@ -11,10 +12,6 @@ import { getLastHouseholdId } from './lastHousehold'
 
 const second = { ...household, id: '99999999-9999-4999-8999-999999999999', name: 'Stugan' }
 const nov = { ...monthDec2026, id: '33333333-3333-4333-8333-333333333332', month: 11 }
-
-function page<T>(items: T[]) {
-  return { items, page: 1, pageSize: 100, totalCount: items.length, totalPages: 1 }
-}
 
 function mock(households: unknown[] = [household], householdStatus = 200) {
   server.use(

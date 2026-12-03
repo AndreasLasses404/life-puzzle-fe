@@ -54,6 +54,7 @@ function entry(
   memberId: string,
   description: string,
   amount: number,
+  createdAtUtc: string,
 ): MonthEntryResponse {
   return {
     id,
@@ -61,7 +62,7 @@ function entry(
     memberId,
     description,
     amount,
-    createdAtUtc: '2026-12-01T08:00:00Z',
+    createdAtUtc,
     updatedAtUtc: null,
   }
 }
@@ -74,13 +75,13 @@ export const monthDec2026 = {
   foodBudget: 8000,
   participantIds: [ids.erik, ids.anna],
   incomes: [
-    entry(ids.salaryErik, ids.erik, 'Lön', 42000),
-    entry(ids.salaryAnna, ids.anna, 'Lön', 35000),
+    entry(ids.salaryErik, ids.erik, 'Lön', 42000, '2026-12-01T08:00:00Z'),
+    entry(ids.salaryAnna, ids.anna, 'Lön', 35000, '2026-12-01T09:00:00Z'),
   ],
   expenses: [
-    entry(ids.rentErik, ids.erik, 'Hyra', 12000),
-    entry(ids.electricityAnna, ids.anna, 'El', 1240),
-    entry(ids.insuranceErik, ids.erik, 'Försäkring', 900),
+    entry(ids.rentErik, ids.erik, 'Hyra', 12000, '2026-12-01T10:00:00Z'),
+    entry(ids.electricityAnna, ids.anna, 'El', 1240, '2026-12-01T11:00:00Z'),
+    entry(ids.insuranceErik, ids.erik, 'Försäkring', 900, '2026-12-01T12:00:00Z'),
   ],
   settlement: {
     foodSharePerMember: 4000,
