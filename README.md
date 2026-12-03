@@ -14,16 +14,16 @@ Requires Node 24+. The API must allow the origin `http://localhost:3000` in its 
 
 ## Scripts
 
-| Script                            | Purpose                                               |
-| --------------------------------- | ----------------------------------------------------- |
-| `npm run dev`                     | Dev server on port 3000 (strict)                      |
-| `npm run build`                   | Typecheck and production build                        |
-| `npm run preview`                 | Serve the build on port 3000                          |
-| `npm run typecheck`               | `tsc -b --noEmit`                                     |
-| `npm run lint` / `npm run format` | ESLint / Prettier                                     |
-| `npm test` / `npm run test:watch` | Vitest                                                |
-| `npm run e2e`                     | Playwright e2e (phone + desktop, mocked API)          |
-| `npm run api:sync` / `api:types`  | Fetch OpenAPI spec / generate types (added in Task 3) |
+| Script                            | Purpose                                      |
+| --------------------------------- | -------------------------------------------- |
+| `npm run dev`                     | Dev server on port 3000 (strict)             |
+| `npm run build`                   | Typecheck and production build               |
+| `npm run preview`                 | Serve the build on port 3000                 |
+| `npm run typecheck`               | `tsc -b --noEmit`                            |
+| `npm run lint` / `npm run format` | ESLint / Prettier                            |
+| `npm test` / `npm run test:watch` | Vitest                                       |
+| `npm run e2e`                     | Playwright e2e (phone + desktop, mocked API) |
+| `npm run api:sync` / `api:types`  | Fetch OpenAPI spec / generate types          |
 
 ## Environment variables
 
@@ -36,6 +36,16 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 | `VITE_FIREBASE_AUTH_DOMAIN` | Firebase auth domain                       |
 | `VITE_FIREBASE_PROJECT_ID`  | Firebase project id                        |
 | `VITE_FIREBASE_APP_ID`      | Firebase web app id                        |
+
+`VITE_*` values are baked into the bundle at build time, so changing them in Vercel needs a redeploy.
+
+`npm run api:sync` fetches the OpenAPI spec from `API_SPEC_URL` (default `http://localhost:5212/swagger/v1/swagger.json`) into `openapi/life-puzzle.json`; `npm run api:types` then regenerates `src/shared/api/schema.d.ts`.
+
+## Firebase setup
+
+1. In the Firebase console, enable Authentication, then the Google sign-in provider.
+2. Register a web app in the project settings and copy its config values (`apiKey`, `authDomain`, `projectId`, `appId`) into `.env.local` (and the Vercel env vars).
+3. Under Authentication > Settings > Authorized domains, add `localhost` and the Vercel domain.
 
 ## End-to-end tests
 
@@ -50,5 +60,5 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 ## Owner tasks (outside this repo)
 
 - Create the Vercel project from the GitHub repo (framework preset Vite; `vercel.json` rewrites all paths to `index.html`) and enter the env vars above.
-- Add the Vercel domain to Firebase Authentication authorized domains.
+- Add the Vercel domain to Firebase Authentication authorized domains (see Firebase setup).
 - Add the Vercel domain to the API's `Cors__AllowedOrigins__N` setting.

@@ -9,6 +9,7 @@ import {
 } from '@/features/members/guessMyMemberId'
 import { ApiError } from '@/shared/api/apiError'
 import type { MemberResponse, MonthDetailResponse, MonthEntryResponse } from '@/shared/api/types'
+import { formatAmountForInput } from '@/shared/domain/money'
 import { useAuth } from '@/shared/auth/useAuth'
 import { errorMessage } from '@/shared/i18n/errorMessages'
 import {
@@ -20,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog'
+import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
@@ -107,7 +109,7 @@ function EntryForm({
       kind,
       memberId: defaultMemberId ?? '',
       description: entry?.description ?? '',
-      amount: entry ? String(entry.amount) : '',
+      amount: entry ? formatAmountForInput(entry.amount) : '',
     },
   })
   const { errors } = formState
@@ -218,11 +220,7 @@ function EntryForm({
         </div>
         {errors.memberId && <p className="text-destructive text-sm">{errors.memberId.message}</p>}
       </div>
-      {error !== null && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(error)}
-        </p>
-      )}
+      <FormError error={error} />
       <div className="flex flex-col gap-2">
         <Button type="submit" disabled={pending}>
           {entry ? 'Spara' : 'Lägg till'}

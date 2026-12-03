@@ -18,8 +18,8 @@ export function App() {
       <AuthProvider>
         <ApiProvider>
           <RouterProvider router={router} />
-          <Toaster />
         </ApiProvider>
+        <Toaster />
       </AuthProvider>
     </QueryClientProvider>
   )

@@ -89,7 +89,7 @@ describe('ApiProvider', () => {
     const signOut = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(null, { auth: { signOut }, routes })
 
-    expect(await screen.findByRole('heading', { name: 'Life Puzzle' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Livspusslet' })).toBeInTheDocument()
     await waitFor(() => expect(signOut).toHaveBeenCalled())
     expect(signOut).toHaveBeenCalledTimes(1)
   })

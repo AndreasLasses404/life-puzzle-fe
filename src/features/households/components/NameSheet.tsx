@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { errorMessage } from '@/shared/i18n/errorMessages'
+import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
@@ -34,7 +34,7 @@ function NameForm({
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<NameFormValues>({
     resolver: zodResolver(nameSchema),
     defaultValues: { name: initialName },
@@ -66,12 +66,10 @@ function NameForm({
         />
         {errors.name && <p className="text-destructive text-sm">{errors.name.message}</p>}
       </div>
-      {error !== null && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(error)}
-        </p>
-      )}
-      <Button type="submit">Spara</Button>
+      <FormError error={error} />
+      <Button type="submit" disabled={isSubmitting}>
+        Spara
+      </Button>
     </form>
   )
 }

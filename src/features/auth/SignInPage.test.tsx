@@ -14,7 +14,7 @@ describe('SignInPage', () => {
     const signIn = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(null, { auth: { status: 'signedOut', signIn }, routes, route: '/logga-in' })
 
-    expect(screen.getByRole('heading', { name: 'Life Puzzle' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Livspusslet' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Logga in med Google' }))
 
     expect(signIn).toHaveBeenCalledTimes(1)

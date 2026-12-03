@@ -6,11 +6,13 @@ import { HouseholdLayout } from '@/features/households/HouseholdLayout'
 import { SettingsPage } from '@/features/households/SettingsPage'
 import { MonthPage } from '@/features/months/MonthPage'
 import { RequireAuth } from './RequireAuth'
+import { RootError } from './RootError'
 
 export const appRoutes: RouteObject[] = [
-  { path: '/logga-in', element: <SignInPage /> },
+  { path: '/logga-in', element: <SignInPage />, errorElement: <RootError /> },
   {
     element: <RequireAuth />,
+    errorElement: <RootError />,
     children: [
       { index: true, element: <HomeRedirect /> },
       { path: '/nytt-hushall', element: <CreateHouseholdPage /> },

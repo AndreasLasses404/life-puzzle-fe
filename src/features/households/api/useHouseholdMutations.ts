@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { unwrap } from '@/shared/api/apiError'
+import type { HouseholdResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { clearLastHouseholdId } from '../lastHousehold'
 import { householdKeys } from './householdKeys'
@@ -38,6 +39,10 @@ export function useDeleteHousehold(householdId: string) {
       clearLastHouseholdId(householdId)
       // Drop the detail so it is not refetched (it would 404); the rest refetches.
       queryClient.removeQueries({ queryKey: householdKeys.detail(householdId) })
+      // Remove it from the list now so HomeRedirect cannot route back to it before the refetch lands.
+      queryClient.setQueryData<HouseholdResponse[]>(householdKeys.list(), (old) =>
+        old?.filter((h) => h.id !== householdId),
+      )
       void queryClient.invalidateQueries({ queryKey: householdKeys.all })
     },
   })
