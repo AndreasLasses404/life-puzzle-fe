@@ -17,6 +17,15 @@ if (!window.matchMedia) {
     }) as MediaQueryList
 }
 
+// jsdom has no ResizeObserver; Radix (e.g. Checkbox) needs one to exist.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
 // vaul's drag handling calls pointer capture, which jsdom does not implement.
 Element.prototype.setPointerCapture ??= () => undefined
 Element.prototype.releasePointerCapture ??= () => undefined

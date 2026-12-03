@@ -22,20 +22,17 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useMonthByYearMonth } from './api/useMonthByYearMonth'
 import { FoodBudgetLine } from './components/FoodBudgetLine'
+import { FoodBudgetSheet } from './components/FoodBudgetSheet'
 import { MonthHeader } from './components/MonthHeader'
 
 type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
 
-interface MonthPageProps {
-  onEditFoodBudget?: () => void
-}
-
-export function MonthPage(props: MonthPageProps) {
+export function MonthPage() {
   const { yearMonth = '' } = useParams()
   const { id: householdId } = useCurrentHousehold()
   const ym = fromRouteParam(yearMonth)
   if (!ym) return <Navigate to={`../${toRouteParam(currentYearMonth())}`} relative="path" replace />
-  return <MonthView key={yearMonth} householdId={householdId} ym={ym} {...props} />
+  return <MonthView key={yearMonth} householdId={householdId} ym={ym} />
 }
 
 function MissingMonth({ ym }: { ym: YearMonth }) {
@@ -54,15 +51,12 @@ function ListSkeleton() {
   )
 }
 
-function MonthView({
-  householdId,
-  ym,
-  onEditFoodBudget,
-}: MonthPageProps & { householdId: string; ym: YearMonth }) {
+function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) {
   const lookup = useMonthByYearMonth(householdId, ym)
   const members = useMembers(householdId)
   const month = lookup.status === 'found' ? lookup.month : undefined
   const namesPending = members.isPending && !members.error
+  const [editingFoodBudget, setEditingFoodBudget] = useState(false)
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <MonthHeader householdId={householdId} ym={ym}>
@@ -70,7 +64,7 @@ function MonthView({
           <FoodBudgetLine
             foodBudget={month.foodBudget}
             perPerson={month.settlement.foodSharePerMember}
-            onClick={onEditFoodBudget}
+            onClick={() => setEditingFoodBudget(true)}
           />
         )}
       </MonthHeader>
@@ -88,6 +82,15 @@ function MonthView({
           members={members.data ?? []}
           memberNames={memberNameMap(members.data ?? [])}
           month={month}
+        />
+      )}
+      {month && !namesPending && (
+        <FoodBudgetSheet
+          householdId={householdId}
+          month={month}
+          members={members.data ?? []}
+          open={editingFoodBudget}
+          onOpenChange={setEditingFoodBudget}
         />
       )}
     </div>
