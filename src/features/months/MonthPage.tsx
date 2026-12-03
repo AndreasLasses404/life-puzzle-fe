@@ -11,7 +11,6 @@ import { memberNameMap } from '@/features/settlement/memberNames'
 import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import {
   currentYearMonth,
-  formatYearMonth,
   fromRouteParam,
   toRouteParam,
   type YearMonth,
@@ -23,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useMonthByYearMonth } from './api/useMonthByYearMonth'
 import { FoodBudgetLine } from './components/FoodBudgetLine'
 import { FoodBudgetSheet } from './components/FoodBudgetSheet'
+import { MissingMonth } from './components/MissingMonth'
 import { MonthHeader } from './components/MonthHeader'
 
 type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
@@ -33,12 +33,6 @@ export function MonthPage() {
   const ym = fromRouteParam(yearMonth)
   if (!ym) return <Navigate to={`../${toRouteParam(currentYearMonth())}`} relative="path" replace />
   return <MonthView key={yearMonth} householdId={householdId} ym={ym} />
-}
-
-function MissingMonth({ ym }: { ym: YearMonth }) {
-  return (
-    <p className="py-8 text-center text-muted-foreground">{`${formatYearMonth(ym)} finns inte än`}</p>
-  )
 }
 
 function ListSkeleton() {
@@ -69,7 +63,7 @@ function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) 
         )}
       </MonthHeader>
       {(lookup.status === 'loading' || (month && namesPending)) && <ListSkeleton />}
-      {lookup.status === 'missing' && <MissingMonth ym={ym} />}
+      {lookup.status === 'missing' && <MissingMonth householdId={householdId} ym={ym} />}
       {lookup.status === 'error' && (
         <div className="flex flex-col items-start gap-4">
           <p role="alert">{errorMessage(lookup.error)}</p>

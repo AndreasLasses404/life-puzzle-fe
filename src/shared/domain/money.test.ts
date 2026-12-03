@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { amountSchema, formatSek, parseAmount, positiveAmountSchema } from './money'
+import {
+  amountSchema,
+  formatAmountForInput,
+  formatSek,
+  parseAmount,
+  positiveAmountSchema,
+} from './money'
 
 const normalize = (s: string) => s.replace(/[\u00A0\u202F]/g, ' ')
 
@@ -79,5 +85,20 @@ describe('positiveAmountSchema', () => {
     const result = positiveAmountSchema.safeParse('0')
     expect(result.success).toBe(false)
     expect(result.error?.issues[0]?.message).toBe('Beloppet måste vara större än 0')
+  })
+})
+
+describe('formatAmountForInput', () => {
+  it.each([
+    [8000, '8000'],
+    [8000.5, '8000,50'],
+    [1240.25, '1240,25'],
+    [0, '0'],
+  ])('formats %d as %j', (value, expected) => {
+    expect(formatAmountForInput(value)).toBe(expected)
+  })
+
+  it('round-trips through parseAmount', () => {
+    expect(parseAmount(formatAmountForInput(1240.5))).toEqual({ ok: true, value: 1240.5 })
   })
 })

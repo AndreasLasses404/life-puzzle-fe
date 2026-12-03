@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
+import { formatAmountForInput } from '@/shared/domain/money'
 import { errorMessage } from '@/shared/i18n/errorMessages'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -46,7 +47,7 @@ function FoodBudgetForm({
   >({
     resolver: zodResolver(foodBudgetFormSchema),
     defaultValues: {
-      foodBudget: String(month.foodBudget).replace('.', ','),
+      foodBudget: formatAmountForInput(month.foodBudget),
       participantIds: month.participantIds,
     },
   })

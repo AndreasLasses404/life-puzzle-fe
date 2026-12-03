@@ -17,6 +17,11 @@ export function formatSek(amount: number): string {
   return Number.isInteger(amount) ? wholeFormatter.format(amount) : decimalFormatter.format(amount)
 }
 
+/** Editable text for an amount input: "8000" or "8000,50" (parseAmount accepts both). */
+export function formatAmountForInput(amount: number): string {
+  return (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).replace('.', ',')
+}
+
 export type AmountParseError = 'empty' | 'invalid' | 'negative' | 'tooManyDecimals'
 
 export type AmountParseResult = { ok: true; value: number } | { ok: false; error: AmountParseError }
