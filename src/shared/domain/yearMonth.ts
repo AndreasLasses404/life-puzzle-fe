@@ -37,3 +37,8 @@ export function monthName(month: number): string {
 export function formatYearMonth(ym: YearMonth): string {
   return `${monthName(ym.month)} ${ym.year}`
 }
+
+export function formatYearMonthTitle(ym: YearMonth): string {
+  const text = formatYearMonth(ym)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

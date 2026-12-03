@@ -37,6 +37,10 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 | `VITE_FIREBASE_PROJECT_ID`  | Firebase project id                        |
 | `VITE_FIREBASE_APP_ID`      | Firebase web app id                        |
 
+## Known limitations
+
+- The month list in the sidebar loads the first 100 months (more than 8 years, newest first). The spec's "Visa fler" paging is deferred.
+
 ## Owner tasks (outside this repo)
 
 - Create the Vercel project from the GitHub repo (framework preset Vite; `vercel.json` rewrites all paths to `index.html`) and enter the env vars above.

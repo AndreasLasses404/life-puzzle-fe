@@ -24,7 +24,7 @@ export function HouseholdLayout() {
     if (household) setLastHouseholdId(household.id)
   }, [household])
 
-  if (error && !notFound)
+  if (!household && error && !notFound)
     return (
       <div className="flex flex-col items-start gap-4 p-6">
         <p role="alert">{errorMessage(error)}</p>

@@ -1,11 +1,7 @@
 import { NavLink } from 'react-router-dom'
-import { toRouteParam, formatYearMonth } from '@/shared/domain/yearMonth'
+import { formatYearMonthTitle, toRouteParam } from '@/shared/domain/yearMonth'
 import { errorMessage } from '@/shared/i18n/errorMessages'
 import { useMonths } from '../api/useMonths'
-
-function capitalize(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
 
 export function MonthSidebarList({ householdId }: { householdId: string }) {
   const { data: months, error } = useMonths(householdId)
@@ -19,7 +15,7 @@ export function MonthSidebarList({ householdId }: { householdId: string }) {
             to={`/hushall/${householdId}/manad/${toRouteParam(m)}`}
             className="block rounded-md px-3 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium"
           >
-            {capitalize(formatYearMonth(m))}
+            {formatYearMonthTitle(m)}
           </NavLink>
         </li>
       ))}

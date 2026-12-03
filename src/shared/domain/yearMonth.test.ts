@@ -4,6 +4,7 @@ import {
   compareYearMonth,
   currentYearMonth,
   formatYearMonth,
+  formatYearMonthTitle,
   fromRouteParam,
   monthName,
   toRouteParam,
@@ -54,6 +55,10 @@ describe('route params', () => {
 describe('formatting', () => {
   it('formats as lowercase Swedish month and year', () => {
     expect(formatYearMonth({ year: 2026, month: 12 })).toBe('december 2026')
+  })
+
+  it('formats a capitalized title', () => {
+    expect(formatYearMonthTitle({ year: 2026, month: 12 })).toBe('December 2026')
   })
 
   it('returns the lowercase Swedish month name', () => {

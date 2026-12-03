@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,6 +112,29 @@ describe('HouseholdLayout', () => {
     renderLayout()
     expect(await screen.findByRole('alert')).toHaveTextContent('Något gick fel. Försök igen.')
     expect(screen.getByRole('button', { name: 'Försök igen' })).toBeInTheDocument()
+  })
+
+  it('keeps the layout when a background refetch fails', async () => {
+    mock()
+    renderLayout()
+    const header = await screen.findByRole('banner')
+    expect(await within(header).findByRole('button', { name: 'Hemma' })).toBeInTheDocument()
+    expect(
+      await screen.findByText(`probe /hushall/${ids.household}/manad/2026-12`),
+    ).toBeInTheDocument()
+    let requested = 0
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${ids.household}`, () => {
+        requested += 1
+        return HttpResponse.json({ status: 500 }, { status: 500 })
+      }),
+    )
+    fireEvent(window, new Event('visibilitychange'))
+    await waitFor(() => expect(requested).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 100)) // let the failed response settle
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'Hemma' })).toBeInTheDocument()
+    expect(screen.getByText(`probe /hushall/${ids.household}/manad/2026-12`)).toBeInTheDocument()
   })
 
   it("switcher lists the user's households and navigates to the chosen one's current month", async () => {
