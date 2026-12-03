@@ -4,10 +4,12 @@ import { defineConfig } from '@playwright/test'
 // The dummy Firebase/API values of .env.example (existing environment variables win).
 process.loadEnvFile('.env.example')
 
-const PORT = 3000
+// Dedicated port: never collides with the dev server (3000), so reuseExistingServer cannot attach to it.
+const PORT = 4174
 
 export default defineConfig({
   testDir: 'e2e',
+  forbidOnly: !!process.env.CI,
   webServer: {
     command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
     env: { VITE_E2E: 'true' },

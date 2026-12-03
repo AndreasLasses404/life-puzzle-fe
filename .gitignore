@@ -7,3 +7,5 @@ playwright-report
 test-results
 coverage
 dist-e2e
+.env
+.env.production

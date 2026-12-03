@@ -39,7 +39,7 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 
 ## End-to-end tests
 
-`npm run e2e` builds the app with `VITE_E2E=true` into `dist-e2e` (never `dist`), serves it with `vite preview` on port 3000 and runs the specs in `e2e/` on a phone (390x844) and a desktop (1280x800) Chromium project. The API (`http://localhost:5212/api/**`) is mocked in-memory with `page.route` (`e2e/fixtures/mockApi.ts`). Install the browser once with `npx playwright install chromium`.
+`npm run e2e` builds the app with `VITE_E2E=true` into `dist-e2e` (never `dist`), serves it with `vite preview` on port 4174 and runs the specs in `e2e/` on a phone (390x844) and a desktop (1280x800) Chromium project. The API (`http://localhost:5212/api/**`) is mocked in-memory with `page.route` (`e2e/fixtures/mockApi.ts`). Install the browser once with `npx playwright install chromium`.
 
 `VITE_E2E=true` swaps Firebase auth for an always-signed-in test provider (`App.tsx`). It is a compile-time constant, so normal builds do not contain the provider. Never set `VITE_E2E` in `.env.example`, Vercel or any deployment build.
 

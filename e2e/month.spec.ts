@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { household } from '../src/test/msw/fixtures'
 import { mockApi } from './fixtures/mockApi'
 
 /** The month screen renders a phone and a desktop layout; only one is visible. */
@@ -10,8 +11,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('lands on the current month of the household', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00'))
   await page.goto('/')
-  await expect(page).toHaveURL(/\/hushall\/[0-9a-f-]+\/manad\/\d{4}-\d{2}$/)
+  await expect(page).toHaveURL(`/hushall/${household.id}/manad/2026-12`)
 })
 
 test('quick add: a new expense appears and the transfer changes', async ({ page, isMobile }) => {
