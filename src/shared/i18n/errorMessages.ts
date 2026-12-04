@@ -1,0 +1,35 @@
+import { ApiError } from '@/shared/api/apiError'
+
+const GENERIC = 'Något gick fel. Försök igen.'
+
+export const errorMessagesByCode: Record<string, string> = {
+  'Entry.MemberNotParticipant': 'Medlemmen deltar inte i den här månaden.',
+  'Household.CreationNotAllowed': 'Du har inte blivit inbjuden till något hushåll än.',
+  'Household.NotFound': 'Hushållet hittades inte.',
+  'Household.OwnerRequired': 'Bara hushållets ägare kan göra det här.',
+  'Invitation.AlreadyExists': 'Den här e-postadressen har redan en väntande inbjudan.',
+  'Invitation.AlreadyMember': 'Den här personen är redan medlem i hushållet.',
+  'Invitation.EmailNotVerified':
+    'Din e-postadress måste vara verifierad för att använda inbjudningar.',
+  'Invitation.InvalidMember': 'Den valda medlemmen kan inte kopplas till en inbjudan.',
+  'Invitation.NotFound': 'Inbjudan hittades inte.',
+  'Member.InUse': 'Medlemmen finns med i en månad och kan inte tas bort.',
+  'Member.IsOwner': 'Hushållets ägare kan inte tas bort.',
+  'Member.NotFound': 'Medlemmen hittades inte.',
+  'Member.NotLinked': 'Medlemmen är inte kopplad till något konto.',
+  'Month.AlreadyExists': 'Det finns redan en månad för den perioden.',
+  'Month.InvalidParticipants': 'Ogiltiga deltagare för månaden.',
+  'Month.NotFound': 'Månaden hittades inte.',
+  'Month.ParticipantHasEntries': 'Någon du tog bort har inkomster eller utgifter den här månaden.',
+  'Income.NotFound': 'Inkomsten hittades inte.',
+  'Expense.NotFound': 'Utgiften hittades inte.',
+}
+
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return GENERIC
+  if (error.errorCode && Object.hasOwn(errorMessagesByCode, error.errorCode))
+    return errorMessagesByCode[error.errorCode]
+  if (error.status === 404) return 'Hittades inte.'
+  if (error.status === 403) return 'Du har inte behörighet.'
+  return GENERIC
+}

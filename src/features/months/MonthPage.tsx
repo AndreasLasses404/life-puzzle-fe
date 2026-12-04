@@ -1,0 +1,201 @@
+import { useState } from 'react'
+import { Navigate, useParams } from 'react-router-dom'
+import { EntryList } from '@/features/entries/components/EntryList'
+import { EntrySheet, type EntrySheetInitial } from '@/features/entries/components/EntrySheet'
+import type { EntryKind } from '@/features/entries/entryKind'
+import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
+import { useMembers } from '@/features/members/api/useMembers'
+import { memberNameMap } from '@/features/members/memberNames'
+import { SettlementView } from '@/features/settlement/components/SettlementView'
+import { TransferStrip } from '@/features/settlement/components/TransferStrip'
+import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
+import {
+  currentYearMonth,
+  fromRouteParam,
+  toRouteParam,
+  type YearMonth,
+} from '@/shared/domain/yearMonth'
+import { Button } from '@/shared/ui/button'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
+import { Skeleton } from '@/shared/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { useMonthByYearMonth } from './api/useMonthByYearMonth'
+import { FoodBudgetLine } from './components/FoodBudgetLine'
+import { FoodBudgetSheet } from './components/FoodBudgetSheet'
+import { MissingMonth } from './components/MissingMonth'
+import { MonthHeader } from './components/MonthHeader'
+import { MonthMenu } from './components/MonthMenu'
+
+type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
+
+export function MonthPage() {
+  const { yearMonth = '' } = useParams()
+  const { id: householdId } = useCurrentHousehold()
+  const ym = fromRouteParam(yearMonth)
+  if (!ym) return <Navigate to={`../${toRouteParam(currentYearMonth())}`} relative="path" replace />
+  return <MonthView key={yearMonth} householdId={householdId} ym={ym} />
+}
+
+function ListSkeleton() {
+  return (
+    <div className="flex flex-col gap-2 py-2" aria-busy="true" aria-label="Laddar">
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  )
+}
+
+function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) {
+  const lookup = useMonthByYearMonth(householdId, ym)
+  const members = useMembers(householdId)
+  const month = lookup.status === 'found' ? lookup.month : undefined
+  const namesPending = members.isPending && !members.error
+  const [editingFoodBudget, setEditingFoodBudget] = useState(false)
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <MonthHeader
+        householdId={householdId}
+        ym={ym}
+        actions={month && <MonthMenu householdId={householdId} month={month} />}
+      >
+        {month && (
+          <FoodBudgetLine
+            foodBudget={month.foodBudget}
+            perPerson={month.settlement.foodSharePerMember}
+            onClick={() => setEditingFoodBudget(true)}
+          />
+        )}
+      </MonthHeader>
+      {(lookup.status === 'loading' || (month && namesPending)) && <ListSkeleton />}
+      {lookup.status === 'missing' && <MissingMonth householdId={householdId} ym={ym} />}
+      {lookup.status === 'error' && <ErrorRetry error={lookup.error} onRetry={lookup.refetch} />}
+      {month && members.error && !members.data && (
+        <ErrorRetry error={members.error} onRetry={() => void members.refetch()} />
+      )}
+      {month && !namesPending && (
+        <MonthContent
+          householdId={householdId}
+          members={members.data ?? []}
+          memberNames={memberNameMap(members.data ?? [])}
+          month={month}
+        />
+      )}
+      {month && !namesPending && (
+        <FoodBudgetSheet
+          householdId={householdId}
+          month={month}
+          members={members.data ?? []}
+          open={editingFoodBudget}
+          onOpenChange={setEditingFoodBudget}
+        />
+      )}
+    </div>
+  )
+}
+
+function MonthContent({
+  householdId,
+  members,
+  memberNames,
+  month,
+}: {
+  householdId: string
+  members: MemberResponse[]
+  memberNames: Map<string, string>
+  month: MonthDetailResponse
+}) {
+  const [tab, setTab] = useState<TabValue>('utgifter')
+  const [sheet, setSheet] = useState<{ initial: EntrySheetInitial; open: boolean } | null>(null)
+  const openSheet = (initial: EntrySheetInitial) => setSheet({ initial, open: true })
+  const add = (kind: EntryKind) => () => openSheet({ kind })
+  const expenses = (
+    <EntryList
+      entries={month.expenses}
+      memberNames={memberNames}
+      emptyText="Inga utgifter än"
+      onSelect={(entry) => openSheet({ kind: 'expense', entry })}
+    />
+  )
+  const incomes = (
+    <EntryList
+      entries={month.incomes}
+      memberNames={memberNames}
+      emptyText="Inga inkomster än"
+      onSelect={(entry) => openSheet({ kind: 'income', entry })}
+    />
+  )
+  const settlement = <SettlementView settlement={month.settlement} memberNames={memberNames} />
+
+  return (
+    <>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)} className="lg:hidden">
+        <TabsList className="w-full">
+          <TabsTrigger value="utgifter">Utgifter</TabsTrigger>
+          <TabsTrigger value="inkomster">Inkomster</TabsTrigger>
+          <TabsTrigger value="avrakning">Avräkning</TabsTrigger>
+        </TabsList>
+        {/* Room for the pinned strip and the add button below the last row. */}
+        <div className="pb-48">
+          <TabsContent value="utgifter" aria-label="Utgifter">
+            {expenses}
+          </TabsContent>
+          <TabsContent value="inkomster" aria-label="Inkomster">
+            {incomes}
+          </TabsContent>
+          <TabsContent value="avrakning" aria-label="Avräkning">
+            {settlement}
+          </TabsContent>
+        </div>
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)]">
+          <Button
+            type="button"
+            size="icon"
+            aria-label="Lägg till"
+            onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
+            className="pointer-events-auto mr-4 size-14 rounded-full text-2xl shadow-lg"
+          >
+            +
+          </Button>
+          <div className="pointer-events-auto w-full border-t bg-background p-2">
+            <TransferStrip
+              transfers={month.settlement.transfers}
+              memberNames={memberNames}
+              onOpen={() => setTab('avrakning')}
+            />
+          </div>
+        </div>
+      </Tabs>
+      <div className="hidden gap-6 lg:grid lg:grid-cols-3">
+        <section aria-label="Inkomster" className="flex flex-col gap-2">
+          <h2 className="font-medium">Inkomster</h2>
+          {incomes}
+          <Button type="button" variant="outline" onClick={add('income')}>
+            + Lägg till
+          </Button>
+        </section>
+        <section aria-label="Utgifter" className="flex flex-col gap-2">
+          <h2 className="font-medium">Utgifter</h2>
+          {expenses}
+          <Button type="button" variant="outline" onClick={add('expense')}>
+            + Lägg till
+          </Button>
+        </section>
+        <section aria-label="Avräkning" className="flex flex-col gap-2">
+          <h2 className="font-medium">Avräkning</h2>
+          {settlement}
+        </section>
+      </div>
+      {sheet && (
+        <EntrySheet
+          householdId={householdId}
+          month={month}
+          members={members}
+          initial={sheet.initial}
+          open={sheet.open}
+          onOpenChange={(open) => setSheet((prev) => prev && { ...prev, open })}
+        />
+      )}
+    </>
+  )
+}

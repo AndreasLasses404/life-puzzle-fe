@@ -20,3 +20,13 @@ jobs:
       - run: npm test
       - run: cp .env.example .env
       - run: npm run build
+      - name: Production bundle must not contain the e2e auth provider
+        run: "! grep -rq 'e2e@life-puzzle.invalid' dist"
+      # Playwright builds its own bundle (VITE_E2E=true) into dist-e2e; the deployable dist above is untouched.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
