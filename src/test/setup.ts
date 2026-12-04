@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { toast } from 'sonner'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { server } from './msw/server'
 
@@ -38,5 +39,9 @@ noAnimations.textContent = '[data-vaul-drawer], [data-vaul-overlay] { animation:
 document.head.append(noAnimations)
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  // sonner replays still-active toasts to every new Toaster: don't let them leak into the next test.
+  toast.dismiss()
+})
 afterAll(() => server.close())

@@ -1,0 +1,119 @@
+import { useEffect, useId, useState } from 'react'
+import { Navigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
+import { ApiError } from '@/shared/api/apiError'
+import { paths } from '@/shared/routes/paths'
+import { ErrorRetry } from '@/shared/ui/ErrorRetry'
+import { Skeleton } from '@/shared/ui/skeleton'
+import { useClearCheckedItems, useUpdateGroceryItem } from './api/useGroceryItemMutations'
+import { useGroceryList } from './api/useGroceryLists'
+import { AddItemForm } from './components/AddItemForm'
+import { GroceryItemRow } from './components/GroceryItemRow'
+import { GroceryItemSheet } from './components/GroceryItemSheet'
+import { GroceryListMenu } from './components/GroceryListMenu'
+import { Button } from '@/shared/ui/button'
+import { partitionItems } from './domain/groceryCache'
+import { clearLastGroceryListId, setLastGroceryListId } from './lastGroceryList'
+import { useGroceryRealtimeStatus } from './realtime/GroceryRealtimeStatusContext'
+
+export function GroceryListPage() {
+  const { listId = '' } = useParams()
+  const { id: householdId } = useCurrentHousehold()
+  return <GroceryListView key={listId} householdId={householdId} listId={listId} />
+}
+
+function GroceryListView({ householdId, listId }: { householdId: string; listId: string }) {
+  const { data: list, error, refetch } = useGroceryList(householdId, listId)
+  const update = useUpdateGroceryItem(householdId, listId)
+  const clearChecked = useClearCheckedItems(householdId, listId)
+  const [openItemId, setOpenItemId] = useState<string | null>(null)
+  const status = useGroceryRealtimeStatus()
+  const checkedHeadingId = useId()
+  // A 404 also arrives after a remote delete, while the old data is still cached.
+  const deleted = error instanceof ApiError && error.status === 404
+  const loaded = list !== undefined
+
+  useEffect(() => {
+    if (loaded && !deleted) setLastGroceryListId(householdId, listId)
+  }, [loaded, deleted, householdId, listId])
+
+  useEffect(() => {
+    if (!deleted) return
+    clearLastGroceryListId(householdId, listId)
+    toast('Listan togs bort.', { id: 'grocery-list-deleted' })
+  }, [deleted, householdId, listId])
+
+  if (deleted) return <Navigate to={paths.groceryLists(householdId)} replace />
+  if (!list && error) return <ErrorRetry error={error} onRetry={() => void refetch()} />
+  if (!list)
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true" aria-label="Laddar">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
+      </div>
+    )
+
+  const { toBuy, checked } = partitionItems(list.items)
+  const toggle = (item: (typeof list.items)[number], isChecked: boolean) =>
+    update.mutate({ itemId: item.id, name: item.name, quantity: item.quantity ?? null, isChecked })
+
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{list.name}</h1>
+        <GroceryListMenu householdId={householdId} list={list} />
+      </div>
+      {status === 'reconnecting' || status === 'offline' ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Återansluter…
+        </p>
+      ) : null}
+      <AddItemForm householdId={householdId} listId={listId} />
+      <ul aria-label="Att köpa" className="divide-y">
+        {toBuy.map((item) => (
+          <GroceryItemRow
+            key={item.id}
+            item={item}
+            onToggle={(isChecked) => toggle(item, isChecked)}
+            onOpen={() => setOpenItemId(item.id)}
+          />
+        ))}
+      </ul>
+      {checked.length > 0 && (
+        <section aria-labelledby={checkedHeadingId} className="flex flex-col gap-1">
+          <div className="flex items-center justify-between border-b pb-1">
+            <h2 id={checkedHeadingId} className="text-sm font-medium text-muted-foreground">
+              {`Avbockat (${checked.length})`}
+            </h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => clearChecked.mutate({ itemIds: checked.map((i) => i.id) })}
+            >
+              Rensa
+            </Button>
+          </div>
+          <ul aria-label="Avbockat" className="divide-y">
+            {checked.map((item) => (
+              <GroceryItemRow
+                key={item.id}
+                item={item}
+                onToggle={(isChecked) => toggle(item, isChecked)}
+                onOpen={() => setOpenItemId(item.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      <GroceryItemSheet
+        householdId={householdId}
+        listId={listId}
+        item={list.items.find((i) => i.id === openItemId) ?? null}
+        onClose={() => setOpenItemId(null)}
+      />
+    </div>
+  )
+}

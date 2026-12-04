@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
-import { nameSchema, type NameFormValues } from '../nameSchema'
+import { createNameSchema, type NameFormValues } from '../nameSchema'
 
 interface Props {
   open: boolean
@@ -14,13 +14,32 @@ interface Props {
   title: string
   initialName?: string
   onSave: (name: string) => Promise<unknown>
+  /** Defaults to 200. */
+  maxLength?: number
+  /** Set to false when `onSave` navigates away, which closes the sheet itself. */
+  closeOnSave?: boolean
 }
 
-/** Sheet with a single name field; used for adding/renaming members and renaming the household. */
-export function NameSheet({ open, onOpenChange, title, initialName = '', onSave }: Props) {
+/** Sheet with a single name field: members, the household and grocery lists. */
+export function NameSheet({
+  open,
+  onOpenChange,
+  title,
+  initialName = '',
+  onSave,
+  maxLength,
+  closeOnSave = true,
+}: Props) {
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title={title}>
-      <NameForm initialName={initialName} onSave={onSave} onSaved={() => onOpenChange(false)} />
+      <NameForm
+        initialName={initialName}
+        onSave={onSave}
+        maxLength={maxLength}
+        onSaved={() => {
+          if (closeOnSave) onOpenChange(false)
+        }}
+      />
     </ResponsiveSheet>
   )
 }
@@ -29,14 +48,15 @@ function NameForm({
   initialName,
   onSave,
   onSaved,
-}: Pick<Props, 'initialName' | 'onSave'> & { onSaved: () => void }) {
+  maxLength,
+}: Pick<Props, 'initialName' | 'onSave' | 'maxLength'> & { onSaved: () => void }) {
   const [error, setError] = useState<unknown>(null)
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<NameFormValues>({
-    resolver: zodResolver(nameSchema),
+    resolver: zodResolver(createNameSchema(maxLength)),
     defaultValues: { name: initialName },
   })
 

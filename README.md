@@ -41,6 +41,16 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 
 `npm run api:sync` fetches the OpenAPI spec from `API_SPEC_URL` (default `http://localhost:5212/swagger/v1/swagger.json`) into `openapi/life-puzzle.json`; `npm run api:types` then regenerates `src/shared/api/schema.d.ts`.
 
+## Live updates (Inköpslista)
+
+Grocery lists update live over SignalR. The app connects to `${VITE_API_BASE_URL}/hubs/households` (no extra variable) while the Inköpslista section is open, joins the household and applies the pushed events to the query cache; after every (re)connect it refetches the lists to catch up. Requirements on the API side:
+
+- The backend with the household hub (`life-puzzle` branch `feature/pantry`, which includes `feature/grocery-lists`).
+- Its realtime CORS policy must allow this app's origin (with credentials), like the REST policy.
+- One API instance (or a SignalR backplane): subscriptions live in the API process.
+
+The e2e build uses a hub that never pushes anything; live behaviour is covered by the component tests with a fake hub (`src/test/fakeGroceryHub.ts`).
+
 ## Firebase setup
 
 1. In the Firebase console, enable Authentication, then the Google sign-in provider.
@@ -56,6 +66,7 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 ## Known limitations
 
 - The month list in the sidebar loads the first 100 months (more than 8 years, newest first). The spec's "Visa fler" paging is deferred.
+- The grocery lists in the sidebar load the first 100 lists, newest first; paging is deferred likewise.
 
 ## Owner tasks (outside this repo)
 
