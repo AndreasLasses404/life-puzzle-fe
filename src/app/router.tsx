@@ -6,6 +6,7 @@ import { HouseholdLayout } from '@/features/households/HouseholdLayout'
 import { SettingsPage } from '@/features/households/SettingsPage'
 import { GroceryListsHome } from '@/features/grocery-lists/GroceryListsHome'
 import { GroceryListsLayout } from '@/features/grocery-lists/GroceryListsLayout'
+import { GroceryListPage } from '@/features/grocery-lists/GroceryListPage'
 import { CurrentMonthRedirect } from '@/features/months/CurrentMonthRedirect'
 import { MonthPage } from '@/features/months/MonthPage'
 import { LegacyMonthRedirect } from './LegacyMonthRedirect'
@@ -36,7 +37,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: 'inkopslistor',
             element: <GroceryListsLayout />,
-            children: [{ index: true, element: <GroceryListsHome /> }],
+            children: [
+              { index: true, element: <GroceryListsHome /> },
+              { path: ':listId', element: <GroceryListPage /> },
+            ],
           },
           { path: 'installningar', element: <SettingsPage /> },
         ],

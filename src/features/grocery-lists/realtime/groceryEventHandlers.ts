@@ -22,8 +22,18 @@ export function registerGroceryEventHandlers(
 ) {
   const listsKey = groceryListKeys.lists(householdId)
   const detailKey = (listId: string) => groceryListKeys.detail(householdId, listId)
-  const updateDetail = (listId: string, fn: (d: Detail) => Detail) =>
+  const updateDetail = (listId: string, fn: (d: Detail) => Detail) => {
     queryClient.setQueryData<GroceryListDetailResponse>(detailKey(listId), fn)
+    // A fetch already in flight may have been read before this change and would overwrite it (or,
+    // on first load, the change had no data to apply to): restart it, the new response includes it.
+    // Cancel first: a refetch alone reuses an in-flight first load instead of restarting it.
+    const queryKey = detailKey(listId)
+    if (queryClient.isFetching({ queryKey }) > 0) {
+      void queryClient
+        .cancelQueries({ queryKey })
+        .then(() => queryClient.refetchQueries({ queryKey, type: 'active' }))
+    }
+  }
   const isPending = (listId: string, itemId: string) =>
     hasPendingItemMutation(queryClient, householdId, listId, itemId)
 

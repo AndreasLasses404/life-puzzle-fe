@@ -17,6 +17,7 @@ import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { groceryListKeys } from '../api/groceryListKeys'
 import { useUpdateGroceryItem } from '../api/useGroceryItemMutations'
+import { useGroceryList } from '../api/useGroceryLists'
 import { useGroceryRealtime } from './useGroceryRealtime'
 
 const base = `${API_BASE_URL}/api/households/${ids.household}/grocery-lists`
@@ -92,6 +93,46 @@ describe('useGroceryRealtime', () => {
     )
     expect(lists()?.map((l) => l.name)).toEqual(['Systemet'])
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true)
+  })
+
+  it('does not lose an event that arrives during a refetch', async () => {
+    const kaffe = {
+      ...groceryItemMilk,
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8',
+      name: 'Kaffe',
+      createdAtUtc: '2026-12-04T09:00:00Z',
+    }
+    let calls = 0
+    server.use(
+      http.get(`${base}/${ids.groceryListIca}`, async () => {
+        calls += 1
+        // The first response was read before Kaffe was saved; later ones include it.
+        if (calls === 1) {
+          await delay(80)
+          return HttpResponse.json(groceryListIcaDetail)
+        }
+        return HttpResponse.json({
+          ...groceryListIcaDetail,
+          items: [...groceryListIcaDetail.items, kaffe],
+        })
+      }),
+    )
+    const hub = createFakeGroceryHub()
+    const queryClient = createQueryClient({ queryRetry: 0 })
+    function Watch() {
+      useGroceryList(ids.household, ids.groceryListIca)
+      return <Probe />
+    }
+    renderWithProviders(<Watch />, { queryClient, hub: () => hub })
+    await connected()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(1))
+    act(() => hub.emit('GroceryItemCreated', kaffe))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<GroceryListDetailResponse>(detailKey)?.items.map((i) => i.name),
+      ).toEqual(['Mjölk', 'Bröd', 'Kaffe']),
+    )
   })
 
   it('ignores list events for another household', async () => {
