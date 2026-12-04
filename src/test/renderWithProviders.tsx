@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderResult } from '@testing-library/react'
 import {
   createMemoryRouter,
@@ -18,24 +18,35 @@ export interface RenderOptions {
   auth?: Partial<AuthContextValue>
   route?: string
   routes?: RouteObject[]
+  queryClient?: QueryClient
+}
+
+/** The app's providers (query client, auth, API, toaster) around `children`; also a `renderHook` wrapper. */
+export function createProviders({
+  auth = {},
+  queryClient = createQueryClient({ queryRetry: 0 }),
+}: Pick<RenderOptions, 'auth' | 'queryClient'> = {}) {
+  return function Providers({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <FakeAuthProvider overrides={auth}>
+          <ApiProvider baseUrl={API_BASE_URL}>{children}</ApiProvider>
+          <Toaster />
+        </FakeAuthProvider>
+      </QueryClientProvider>
+    )
+  }
 }
 
 export function renderWithProviders(
   ui: ReactNode,
-  { auth = {}, route = '/', routes }: RenderOptions = {},
+  { auth = {}, route = '/', routes, queryClient }: RenderOptions = {},
 ): RenderResult {
-  const queryClient = createQueryClient({ queryRetry: 0 })
+  const Providers = createProviders({ auth, queryClient })
   const content = routes ? (
     <RouterProvider router={createMemoryRouter(routes, { initialEntries: [route] })} />
   ) : (
     <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
   )
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <FakeAuthProvider overrides={auth}>
-        <ApiProvider baseUrl={API_BASE_URL}>{content}</ApiProvider>
-        <Toaster />
-      </FakeAuthProvider>
-    </QueryClientProvider>,
-  )
+  return render(<Providers>{content}</Providers>)
 }
