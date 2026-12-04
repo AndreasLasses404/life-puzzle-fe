@@ -24,7 +24,8 @@ export function NewGroceryListSheet({ householdId, open, onCancel }: Props) {
       closeOnSave={false}
       onSave={async (name) => {
         const created = await create.mutateAsync(name)
-        await navigate(paths.groceryList(householdId, created.id))
+        // Replace the `?ny=1` entry, so Back does not reopen the sheet.
+        await navigate(paths.groceryList(householdId, created.id), { replace: true })
       }}
     />
   )

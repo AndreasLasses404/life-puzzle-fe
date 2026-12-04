@@ -1,8 +1,10 @@
 import { useEffect, useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
+import type { GroceryListResponse } from '@/shared/api/types'
 import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
@@ -13,7 +15,8 @@ import { GroceryItemRow } from './components/GroceryItemRow'
 import { GroceryItemSheet } from './components/GroceryItemSheet'
 import { GroceryListMenu } from './components/GroceryListMenu'
 import { Button } from '@/shared/ui/button'
-import { partitionItems } from './domain/groceryCache'
+import { groceryListKeys } from './api/groceryListKeys'
+import { partitionItems, removeList } from './domain/groceryCache'
 import { clearLastGroceryListId, setLastGroceryListId } from './lastGroceryList'
 import { useGroceryRealtimeStatus } from './realtime/GroceryRealtimeStatusContext'
 
@@ -25,6 +28,7 @@ export function GroceryListPage() {
 
 function GroceryListView({ householdId, listId }: { householdId: string; listId: string }) {
   const { data: list, error, refetch } = useGroceryList(householdId, listId)
+  const queryClient = useQueryClient()
   const update = useUpdateGroceryItem(householdId, listId)
   const clearChecked = useClearCheckedItems(householdId, listId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
@@ -41,8 +45,12 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
   useEffect(() => {
     if (!deleted) return
     clearLastGroceryListId(householdId, listId)
+    // The lists may still hold it (missed delete event): drop it so the section doesn't reopen it.
+    queryClient.setQueryData<GroceryListResponse[]>(groceryListKeys.lists(householdId), (lists) =>
+      removeList(lists, listId),
+    )
     toast('Listan togs bort.', { id: 'grocery-list-deleted' })
-  }, [deleted, householdId, listId])
+  }, [deleted, householdId, listId, queryClient])
 
   if (deleted) return <Navigate to={paths.groceryLists(householdId)} replace />
   if (!list && error) return <ErrorRetry error={error} onRetry={() => void refetch()} />

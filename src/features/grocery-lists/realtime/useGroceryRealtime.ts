@@ -5,7 +5,9 @@ import { registerGroceryEventHandlers } from './groceryEventHandlers'
 import { JoinRejectedError } from './groceryHub'
 import { useGroceryHubFactory } from './groceryHubContext'
 
-export type GroceryRealtimeStatus = 'connecting' | 'connected' | 'reconnecting' | 'offline'
+/** `unavailable`: the server refused to join (e.g. no longer a member); not shown to the user. */
+export type GroceryRealtimeStatus =
+  'connecting' | 'connected' | 'reconnecting' | 'offline' | 'unavailable'
 
 /** Waits before restarting a closed connection: 2 s, 5 s, 10 s, then every 30 s. */
 const RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 30_000]
@@ -50,11 +52,12 @@ export function useGroceryRealtime(householdId: string): GroceryRealtimeStatus {
         void queryClient.invalidateQueries({ queryKey: groceryListKeys.all(householdId) })
       } catch (error) {
         if (disposed) return
-        setStatus('offline')
         if (error instanceof JoinRejectedError) {
           rejected = true
+          setStatus('unavailable')
           void connection.stop()
         } else {
+          setStatus('offline')
           scheduleRetry()
         }
       } finally {
@@ -74,6 +77,8 @@ export function useGroceryRealtime(householdId: string): GroceryRealtimeStatus {
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible' && connection.state === 'disconnected') {
+        // A refusal may have been a passing server error: coming back to the app tries once more.
+        rejected = false
         void connect()
       }
     }

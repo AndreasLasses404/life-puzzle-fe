@@ -239,15 +239,24 @@ describe('useGroceryRealtime', () => {
     expect(hub.starts).toBe(2)
   })
 
-  it('stays offline without retrying when the server refuses the join', async () => {
+  it('is unavailable without retrying when the server refuses the join', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const hub = createFakeGroceryHub()
     hub.rejectJoin()
     setup({ hub })
-    expect(await screen.findByText('status:offline')).toBeInTheDocument()
+    expect(await screen.findByText('status:unavailable')).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(60_000))
     expect(hub.starts).toBe(1)
     expect(hub.stops).toBe(1)
+  })
+
+  it('tries again when the tab becomes visible after a refused join', async () => {
+    const hub = createFakeGroceryHub()
+    hub.rejectJoin()
+    setup({ hub })
+    await screen.findByText('status:unavailable')
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(hub.starts).toBe(2))
   })
 
   it('stops and leaves on unmount', async () => {

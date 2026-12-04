@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
 import { appRoutes } from '@/app/router'
@@ -8,14 +8,16 @@ import { createFakeGroceryHub, type FakeGroceryHub } from '@/test/fakeGroceryHub
 import {
   API_BASE_URL,
   groceryItemMilk,
+  groceryListIca,
   groceryListIcaDetail,
   groceryListSystemet,
   ids,
 } from '@/test/msw/fixtures'
 import { mockGroceryData } from '@/test/msw/groceryHandlers'
-import { mockHouseholdData } from '@/test/msw/layoutHandlers'
+import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
+import { groceryListKeys } from './api/groceryListKeys'
 
 const listRoute = `/hushall/${ids.household}/inkopslistor/${ids.groceryListIca}`
 
@@ -113,6 +115,36 @@ describe('GroceryListPage', () => {
     )
     expect(await screen.findByText('Listan togs bort.')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 1, name: 'Systemet' })).toBeInTheDocument()
+  })
+
+  it('a list that 404s is dropped from the lists so the section does not bounce back to it', async () => {
+    mockGroceryData([{ ...groceryListSystemet, items: [] }])
+    let icaRequests = 0
+    server.use(
+      http.get(
+        `${API_BASE_URL}/api/households/${ids.household}/grocery-lists/${ids.groceryListIca}`,
+        () => {
+          icaRequests += 1
+          return HttpResponse.json(
+            { status: 404, errorCode: 'GroceryList.NotFound' },
+            { status: 404 },
+          )
+        },
+      ),
+      http.get(`${API_BASE_URL}/api/households/${ids.household}/grocery-lists`, async () => {
+        await delay(300)
+        return HttpResponse.json(page([groceryListSystemet]))
+      }),
+    )
+    const queryClient = createQueryClient({ queryRetry: 0 })
+    // Stale lists still holding the deleted ICA (newest), e.g. a missed delete event.
+    queryClient.setQueryData(groceryListKeys.lists(ids.household), [
+      groceryListIca,
+      groceryListSystemet,
+    ])
+    renderWithProviders(null, { routes: appRoutes, route: listRoute, queryClient })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Systemet' })).toBeInTheDocument()
+    expect(icaRequests).toBe(1)
   })
 
   it('shows Återansluter… while reconnecting', async () => {
