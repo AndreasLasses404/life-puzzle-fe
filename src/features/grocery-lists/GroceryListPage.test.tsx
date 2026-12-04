@@ -123,4 +123,94 @@ describe('GroceryListPage', () => {
     act(() => hub.simulateReconnecting())
     expect(await screen.findByRole('status')).toHaveTextContent('Återansluter…')
   })
+
+  describe('editing', () => {
+    const openMilk = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: /^Mjölk/ }))
+      return screen.findByRole('dialog', { name: 'Ändra vara' })
+    }
+    const ica = (store: ReturnType<typeof renderList>['store']) =>
+      store.find((l) => l.id === ids.groceryListIca)
+
+    it('edits name and quantity', async () => {
+      const { store } = renderList()
+      const dialog = await openMilk()
+      expect(within(dialog).getByLabelText('Vara')).toHaveValue('Mjölk')
+      const quantity = within(dialog).getByLabelText('Mängd')
+      await userEvent.clear(quantity)
+      await userEvent.type(quantity, '3 l')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Ändra vara' })).not.toBeInTheDocument(),
+      )
+      expect(within(toBuy()).getByText('3 l')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(ica(store)?.items[0]).toMatchObject({
+          name: 'Mjölk',
+          quantity: '3 l',
+          isChecked: false,
+        }),
+      )
+    })
+
+    it('deletes from the sheet', async () => {
+      const { store } = renderList()
+      const dialog = await openMilk()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Ta bort vara' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('checkbox', { name: 'Mjölk' })).not.toBeInTheDocument(),
+      )
+      await waitFor(() => expect(ica(store)?.items.map((i) => i.name)).toEqual(['Bröd']))
+    })
+
+    it('closes the item sheet when the item is deleted remotely', async () => {
+      const { hub, live } = renderList()
+      await live()
+      await openMilk()
+      act(() =>
+        hub.emit('GroceryItemDeleted', {
+          householdId: ids.household,
+          groceryListId: ids.groceryListIca,
+          groceryItemId: groceryItemMilk.id,
+        }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Ändra vara' })).not.toBeInTheDocument(),
+      )
+    })
+
+    it('Rensa removes all ticked items', async () => {
+      const { store } = renderList()
+      await userEvent.click(await screen.findByRole('button', { name: 'Rensa' }))
+      expect(screen.queryByRole('heading', { name: /Avbockat/ })).not.toBeInTheDocument()
+      await waitFor(() => expect(ica(store)?.items.map((i) => i.name)).toEqual(['Mjölk']))
+    })
+
+    it('renames the list (nav and heading update)', async () => {
+      renderList()
+      await userEvent.click(await screen.findByRole('button', { name: 'Fler val för listan' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Byt namn' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Byt namn' })
+      const name = within(dialog).getByLabelText('Namn')
+      expect(name).toHaveValue('ICA')
+      await userEvent.clear(name)
+      await userEvent.type(name, 'Willys')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Willys' })).toBeInTheDocument()
+      const nav = screen.getByRole('navigation', { hidden: true, name: 'Hushåll' })
+      expect(within(nav).getByRole('link', { name: 'Willys', hidden: true })).toBeInTheDocument()
+    })
+
+    it('deletes the list after confirming and lands on the section', async () => {
+      const { store } = renderList()
+      await userEvent.click(await screen.findByRole('button', { name: 'Fler val för listan' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Ta bort lista' }))
+      const confirm = await screen.findByRole('alertdialog', { name: 'Ta bort lista?' })
+      expect(confirm).toHaveTextContent('Listan ICA och alla varor i den tas bort.')
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Ta bort' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Systemet' })).toBeInTheDocument()
+      expect(store.map((l) => l.name)).toEqual(['Systemet'])
+      expect(screen.queryByText('Listan togs bort.')).not.toBeInTheDocument()
+    })
+  })
 })

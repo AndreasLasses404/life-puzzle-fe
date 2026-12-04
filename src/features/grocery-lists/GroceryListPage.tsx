@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
@@ -6,10 +6,13 @@ import { ApiError } from '@/shared/api/apiError'
 import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { useUpdateGroceryItem } from './api/useGroceryItemMutations'
+import { useClearCheckedItems, useUpdateGroceryItem } from './api/useGroceryItemMutations'
 import { useGroceryList } from './api/useGroceryLists'
 import { AddItemForm } from './components/AddItemForm'
 import { GroceryItemRow } from './components/GroceryItemRow'
+import { GroceryItemSheet } from './components/GroceryItemSheet'
+import { GroceryListMenu } from './components/GroceryListMenu'
+import { Button } from '@/shared/ui/button'
 import { partitionItems } from './domain/groceryCache'
 import { clearLastGroceryListId, setLastGroceryListId } from './lastGroceryList'
 import { useGroceryRealtimeStatus } from './realtime/GroceryRealtimeStatusContext'
@@ -23,6 +26,8 @@ export function GroceryListPage() {
 function GroceryListView({ householdId, listId }: { householdId: string; listId: string }) {
   const { data: list, error, refetch } = useGroceryList(householdId, listId)
   const update = useUpdateGroceryItem(householdId, listId)
+  const clearChecked = useClearCheckedItems(householdId, listId)
+  const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useGroceryRealtimeStatus()
   const checkedHeadingId = useId()
   // A 404 also arrives after a remote delete, while the old data is still cached.
@@ -56,7 +61,10 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">{list.name}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{list.name}</h1>
+        <GroceryListMenu householdId={householdId} list={list} />
+      </div>
       {status === 'reconnecting' || status === 'offline' ? (
         <p role="status" className="text-sm text-muted-foreground">
           Återansluter…
@@ -69,7 +77,7 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
             key={item.id}
             item={item}
             onToggle={(isChecked) => toggle(item, isChecked)}
-            onOpen={() => {}}
+            onOpen={() => setOpenItemId(item.id)}
           />
         ))}
       </ul>
@@ -79,6 +87,14 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
             <h2 id={checkedHeadingId} className="text-sm font-medium text-muted-foreground">
               {`Avbockat (${checked.length})`}
             </h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => clearChecked.mutate({ itemIds: checked.map((i) => i.id) })}
+            >
+              Rensa
+            </Button>
           </div>
           <ul aria-label="Avbockat" className="divide-y">
             {checked.map((item) => (
@@ -86,12 +102,18 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
                 key={item.id}
                 item={item}
                 onToggle={(isChecked) => toggle(item, isChecked)}
-                onOpen={() => {}}
+                onOpen={() => setOpenItemId(item.id)}
               />
             ))}
           </ul>
         </section>
       )}
+      <GroceryItemSheet
+        householdId={householdId}
+        listId={listId}
+        item={list.items.find((i) => i.id === openItemId) ?? null}
+        onClose={() => setOpenItemId(null)}
+      />
     </div>
   )
 }
