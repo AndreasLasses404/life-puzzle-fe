@@ -13,7 +13,7 @@ const monthBase = `${API_BASE_URL}/api/households/${household.id}/months/${ids.m
 async function openMonth() {
   renderWithProviders(null, {
     routes: appRoutes,
-    route: `/hushall/${household.id}/manad/2026-12`,
+    route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
   })
   await screen.findByRole('tabpanel', { name: 'Utgifter' })
 }
@@ -82,7 +82,7 @@ describe('EntrySheet', () => {
     const calls = captureRequest('post', 'expenses', 201, undefined)
     renderWithProviders(null, {
       routes: appRoutes,
-      route: `/hushall/${household.id}/manad/2026-12`,
+      route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
       auth: { user: { uid: 'u2', email: 'k@example.com', displayName: 'Kalle' } },
     })
     await screen.findByRole('tabpanel', { name: 'Utgifter' })

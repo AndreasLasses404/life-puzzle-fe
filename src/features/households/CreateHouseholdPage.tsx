@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/shared/api/apiError'
-import { currentYearMonth, toRouteParam } from '@/shared/domain/yearMonth'
 import { errorMessage } from '@/shared/i18n/errorMessages'
+import { paths } from '@/shared/routes/paths'
 import { FormError } from '@/shared/ui/FormError'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
@@ -34,7 +34,7 @@ export function CreateHouseholdPage() {
     create.mutate(name, {
       onSuccess: (created) => {
         setLastHouseholdId(created.id)
-        void navigate(`/hushall/${created.id}/manad/${toRouteParam(currentYearMonth())}`)
+        void navigate(paths.household(created.id))
       },
       onError: setServerError,
     })

@@ -17,7 +17,7 @@ const jan2027 = {
 function renderMonth(ym = '2026-12') {
   return renderWithProviders(null, {
     routes: appRoutes,
-    route: `/hushall/${household.id}/manad/${ym}`,
+    route: `/hushall/${household.id}/ekonomi/manad/${ym}`,
   })
 }
 
@@ -120,6 +120,19 @@ describe('MonthPage', () => {
     mockHouseholdData({ months: [] })
     renderMonth()
     expect(await screen.findByText('december 2026 finns inte än')).toBeInTheDocument()
+  })
+
+  it('old /hushall/:id/manad/:yearMonth URLs redirect into the Ekonomi section', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderWithProviders(null, {
+      routes: appRoutes,
+      route: `/hushall/${household.id}/manad/2026-12`,
+    })
+    expect(await screen.findByRole('heading', { name: 'december 2026' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { hidden: true, name: 'Hushåll' })
+    const current = await within(nav).findByRole('link', { name: 'December 2026', hidden: true })
+    expect(current).toHaveAttribute('href', `/hushall/${household.id}/ekonomi/manad/2026-12`)
+    expect(current).toHaveAttribute('aria-current', 'page')
   })
 
   it('invalid param /manad/abc redirects to the current month', async () => {

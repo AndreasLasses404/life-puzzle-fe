@@ -13,7 +13,7 @@ const monthUrl = `${API_BASE_URL}/api/households/${household.id}/months/${ids.mo
 async function openSheet() {
   renderWithProviders(null, {
     routes: appRoutes,
-    route: `/hushall/${household.id}/manad/2026-12`,
+    route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
   })
   await screen.findByRole('tabpanel', { name: 'Utgifter' })
   await userEvent.click(screen.getByRole('button', { name: /^Matbudget/ }))

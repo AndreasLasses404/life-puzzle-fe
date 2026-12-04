@@ -9,13 +9,13 @@ import { renderWithProviders } from '@/test/renderWithProviders'
 import { CreateHouseholdPage } from './CreateHouseholdPage'
 
 function Probe() {
-  const { householdId, yearMonth } = useParams()
-  return <p>{`/hushall/${householdId}/manad/${yearMonth}`}</p>
+  const { householdId } = useParams()
+  return <p>{`/hushall/${householdId}`}</p>
 }
 
 const routes = [
   { path: '/nytt-hushall', element: <CreateHouseholdPage /> },
-  { path: '/hushall/:householdId/manad/:yearMonth', element: <Probe /> },
+  { path: '/hushall/:householdId', element: <Probe /> },
 ]
 
 function renderPage() {
@@ -45,7 +45,7 @@ describe('CreateHouseholdPage', () => {
     await userEvent.type(screen.getByLabelText('Namnge ditt hushåll'), '  Hemma ')
     await userEvent.click(screen.getByRole('button', { name: 'Skapa hushåll' }))
 
-    expect(await screen.findByText(`/hushall/${household.id}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${household.id}`)).toBeInTheDocument()
     expect(body).toEqual({ name: 'Hemma' })
     expect(localStorage.getItem('lp.lastHouseholdId')).toBe(household.id)
   })

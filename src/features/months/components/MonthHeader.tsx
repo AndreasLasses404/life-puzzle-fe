@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { addMonths, formatYearMonth, toRouteParam, type YearMonth } from '@/shared/domain/yearMonth'
+import { addMonths, formatYearMonth, type YearMonth } from '@/shared/domain/yearMonth'
+import { paths } from '@/shared/routes/paths'
 
 interface Props {
   householdId: string
@@ -10,7 +11,7 @@ interface Props {
 }
 
 export function MonthHeader({ householdId, ym, children, actions }: Props) {
-  const href = (target: YearMonth) => `/hushall/${householdId}/manad/${toRouteParam(target)}`
+  const href = (target: YearMonth) => paths.economyMonth(householdId, target)
   const arrow = 'rounded-md px-3 py-1 text-xl hover:bg-accent'
   return (
     <div className="flex flex-col items-center gap-1">

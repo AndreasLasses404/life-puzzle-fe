@@ -35,13 +35,13 @@ function mockHouseholds(items: unknown[], calls: string[] = []) {
 }
 
 function Probe() {
-  const { householdId, yearMonth } = useParams()
-  return <p>{`/hushall/${householdId}/manad/${yearMonth}`}</p>
+  const { householdId } = useParams()
+  return <p>{`/hushall/${householdId}`}</p>
 }
 
 const routes = [
   { path: '/', element: <HomeRedirect /> },
-  { path: '/hushall/:householdId/manad/:yearMonth', element: <Probe /> },
+  { path: '/hushall/:householdId', element: <Probe /> },
   { path: '/nytt-hushall', element: <h1>Nytt hushåll</h1> },
 ]
 
@@ -74,7 +74,7 @@ describe('HomeRedirect', () => {
       }),
     )
     renderHome()
-    expect(await screen.findByText(`/hushall/${ids.household}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${ids.household}`)).toBeInTheDocument()
     expect(calls).toEqual(['GET invitations', 'POST acceptance', 'GET households'])
   })
 
@@ -88,22 +88,22 @@ describe('HomeRedirect', () => {
       http.get(`${API_BASE_URL}/api/households`, () => HttpResponse.json(page([household]))),
     )
     renderHome()
-    expect(await screen.findByText(`/hushall/${ids.household}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${ids.household}`)).toBeInTheDocument()
     expect(warn).toHaveBeenCalled()
   })
 
-  it("goes to the last used household's current month", async () => {
+  it('goes to the last used household', async () => {
     mockHouseholds([household, second])
     setLastHouseholdId(second.id)
     renderHome()
-    expect(await screen.findByText(`/hushall/${second.id}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${second.id}`)).toBeInTheDocument()
   })
 
   it("falls back to the first household when the stored id isn't in the list", async () => {
     mockHouseholds([household, second])
     setLastHouseholdId('00000000-0000-4000-8000-000000000000')
     renderHome()
-    expect(await screen.findByText(`/hushall/${household.id}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${household.id}`)).toBeInTheDocument()
   })
 
   it('goes to /nytt-hushall when the user has no household', async () => {
@@ -121,7 +121,7 @@ describe('HomeRedirect', () => {
       http.get(`${API_BASE_URL}/api/households`, () => HttpResponse.json(page([household]))),
     )
     renderHome()
-    expect(await screen.findByText(`/hushall/${household.id}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${household.id}`)).toBeInTheDocument()
   })
 
   it('shows an error with a retry button when listing households fails', async () => {
@@ -138,6 +138,6 @@ describe('HomeRedirect', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Något gick fel. Försök igen.')
     fail = false
     await userEvent.click(screen.getByRole('button', { name: 'Försök igen' }))
-    expect(await screen.findByText(`/hushall/${household.id}/manad/2026-12`)).toBeInTheDocument()
+    expect(await screen.findByText(`/hushall/${household.id}`)).toBeInTheDocument()
   })
 })

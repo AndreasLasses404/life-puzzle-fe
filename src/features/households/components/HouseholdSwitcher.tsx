@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { currentYearMonth, toRouteParam } from '@/shared/domain/yearMonth'
+import { paths } from '@/shared/routes/paths'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
@@ -32,9 +32,7 @@ export function HouseholdSwitcher() {
                 key={h.id}
                 aria-current={h.id === current.id ? 'true' : undefined}
                 className="aria-[current=true]:font-semibold"
-                onSelect={() =>
-                  void navigate(`/hushall/${h.id}/manad/${toRouteParam(currentYearMonth())}`)
-                }
+                onSelect={() => void navigate(paths.household(h.id))}
               >
                 {h.name}
               </DropdownMenuItem>
@@ -43,7 +41,7 @@ export function HouseholdSwitcher() {
           </>
         )}
         <DropdownMenuItem asChild>
-          <Link to={`/hushall/${current.id}/installningar`}>Inställningar</Link>
+          <Link to={paths.settings(current.id)}>Inställningar</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
+import { CurrentMonthRedirect } from '@/features/months/CurrentMonthRedirect'
 import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
 import { page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
@@ -33,7 +34,7 @@ function mock(households: unknown[] = [household], householdStatus = 200) {
 
 function Probe() {
   const { householdId, yearMonth } = useParams()
-  return <p>{`probe /hushall/${householdId}/manad/${yearMonth ?? ''}`}</p>
+  return <p>{`probe /hushall/${householdId}/ekonomi/manad/${yearMonth ?? ''}`}</p>
 }
 
 const routes = [
@@ -42,18 +43,21 @@ const routes = [
     path: '/hushall/:householdId',
     element: <HouseholdLayout />,
     children: [
-      { path: 'manad/:yearMonth', element: <Probe /> },
+      { index: true, element: <Navigate to="ekonomi" replace /> },
+      {
+        path: 'ekonomi',
+        children: [
+          { index: true, element: <CurrentMonthRedirect /> },
+          { path: 'manad/:yearMonth', element: <Probe /> },
+        ],
+      },
       { path: 'installningar', element: <h2>Inställningar-sida</h2> },
     ],
   },
 ]
 
-function renderLayout(auth = {}) {
-  return renderWithProviders(null, {
-    routes,
-    route: `/hushall/${ids.household}/manad/2026-12`,
-    auth,
-  })
+function renderLayout(auth = {}, route = `/hushall/${ids.household}/ekonomi/manad/2026-12`) {
+  return renderWithProviders(null, { routes, route, auth })
 }
 
 describe('HouseholdLayout', () => {
@@ -81,21 +85,58 @@ describe('HouseholdLayout', () => {
     expect(getLastHouseholdId()).toBe(ids.household)
   })
 
-  it('lists months newest first in the sidebar, linking to /hushall/:id/manad/YYYY-MM', async () => {
+  it('lists Ekonomi as the current section with its months newest first below it', async () => {
     mock()
     renderLayout()
     const nav = await screen.findByRole('navigation', { hidden: true, name: 'Hushåll' })
     const dec = await within(nav).findByRole('link', { name: 'December 2026', hidden: true })
     const links = within(nav).getAllByRole('link', { hidden: true })
     expect(links.map((l) => l.textContent)).toEqual([
+      'Ekonomi',
       'December 2026',
       'November 2026',
       'Inställningar',
     ])
-    expect(dec).toHaveAttribute('href', `/hushall/${ids.household}/manad/2026-12`)
+    expect(links[0]).toHaveAttribute('href', `/hushall/${ids.household}/ekonomi`)
+    expect(links[0]).toHaveAttribute('aria-current', 'true')
+    expect(dec).toHaveAttribute('href', `/hushall/${ids.household}/ekonomi/manad/2026-12`)
     expect(dec).toHaveAttribute('aria-current', 'page')
-    expect(links[1]).toHaveAttribute('href', `/hushall/${ids.household}/manad/2026-11`)
-    expect(links[1]).not.toHaveAttribute('aria-current')
+    expect(links[2]).toHaveAttribute('href', `/hushall/${ids.household}/ekonomi/manad/2026-11`)
+    expect(links[2]).not.toHaveAttribute('aria-current')
+  })
+
+  it('hides the month list outside the Ekonomi section', async () => {
+    mock()
+    renderLayout({}, `/hushall/${ids.household}/installningar`)
+    await screen.findByRole('heading', { name: 'Inställningar-sida' })
+    const nav = screen.getByRole('navigation', { hidden: true, name: 'Hushåll' })
+    const links = within(nav).getAllByRole('link', { hidden: true })
+    expect(links.map((l) => l.textContent)).toEqual(['Ekonomi', 'Inställningar'])
+    expect(links[0]).not.toHaveAttribute('aria-current')
+    expect(links[1]).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('opens the household root on the current month of Ekonomi', async () => {
+    mock()
+    renderLayout({}, `/hushall/${ids.household}`)
+    expect(
+      await screen.findByText(`probe /hushall/${ids.household}/ekonomi/manad/2026-12`),
+    ).toBeInTheDocument()
+  })
+
+  it('burger menu opens the navigation in a drawer that closes after navigating', async () => {
+    mock()
+    renderLayout()
+    const header = await screen.findByRole('banner')
+    await userEvent.click(within(header).getByRole('button', { name: 'Öppna meny' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Meny' })
+    await userEvent.click(await within(drawer).findByRole('link', { name: 'November 2026' }))
+    expect(
+      await screen.findByText(`probe /hushall/${ids.household}/ekonomi/manad/2026-11`),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Meny' })).not.toBeInTheDocument(),
+    )
   })
 
   it('navigates to / when the household returns 404', async () => {
@@ -117,7 +158,7 @@ describe('HouseholdLayout', () => {
     const header = await screen.findByRole('banner')
     expect(await within(header).findByRole('button', { name: 'Hemma' })).toBeInTheDocument()
     expect(
-      await screen.findByText(`probe /hushall/${ids.household}/manad/2026-12`),
+      await screen.findByText(`probe /hushall/${ids.household}/ekonomi/manad/2026-12`),
     ).toBeInTheDocument()
     let requested = 0
     server.use(
@@ -131,7 +172,9 @@ describe('HouseholdLayout', () => {
     await new Promise((resolve) => setTimeout(resolve, 100)) // let the failed response settle
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(within(header).getByRole('button', { name: 'Hemma' })).toBeInTheDocument()
-    expect(screen.getByText(`probe /hushall/${ids.household}/manad/2026-12`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`probe /hushall/${ids.household}/ekonomi/manad/2026-12`),
+    ).toBeInTheDocument()
   })
 
   it("switcher lists the user's households and navigates to the chosen one's current month", async () => {
@@ -144,7 +187,9 @@ describe('HouseholdLayout', () => {
       'true',
     )
     await userEvent.click(screen.getByRole('menuitem', { name: 'Stugan' }))
-    expect(await screen.findByText(`probe /hushall/${second.id}/manad/2026-12`)).toBeInTheDocument()
+    expect(
+      await screen.findByText(`probe /hushall/${second.id}/ekonomi/manad/2026-12`),
+    ).toBeInTheDocument()
   })
 
   it('Logga ut calls signOut', async () => {

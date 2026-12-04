@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { useAcceptPendingInvitations } from '@/features/invitations/api/useAcceptPendingInvitations'
-import { currentYearMonth, toRouteParam } from '@/shared/domain/yearMonth'
+import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useHouseholds } from './api/useHouseholds'
 import { getLastHouseholdId } from './lastHousehold'
@@ -27,5 +27,5 @@ function RedirectToHousehold() {
 
   const target = households.find((h) => h.id === getLastHouseholdId()) ?? households[0]
   if (!target) return <Navigate to="/nytt-hushall" replace />
-  return <Navigate to={`/hushall/${target.id}/manad/${toRouteParam(currentYearMonth())}`} replace />
+  return <Navigate to={paths.household(target.id)} replace />
 }

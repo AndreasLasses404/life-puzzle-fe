@@ -4,7 +4,9 @@ import { CreateHouseholdPage } from '@/features/households/CreateHouseholdPage'
 import { HomeRedirect } from '@/features/households/HomeRedirect'
 import { HouseholdLayout } from '@/features/households/HouseholdLayout'
 import { SettingsPage } from '@/features/households/SettingsPage'
+import { CurrentMonthRedirect } from '@/features/months/CurrentMonthRedirect'
 import { MonthPage } from '@/features/months/MonthPage'
+import { LegacyMonthRedirect } from './LegacyMonthRedirect'
 import { RequireAuth } from './RequireAuth'
 import { RootError } from './RootError'
 
@@ -20,7 +22,15 @@ export const appRoutes: RouteObject[] = [
         path: '/hushall/:householdId',
         element: <HouseholdLayout />,
         children: [
-          { path: 'manad/:yearMonth', element: <MonthPage /> },
+          { index: true, element: <Navigate to="ekonomi" replace /> },
+          {
+            path: 'ekonomi',
+            children: [
+              { index: true, element: <CurrentMonthRedirect /> },
+              { path: 'manad/:yearMonth', element: <MonthPage /> },
+            ],
+          },
+          { path: 'manad/:yearMonth', element: <LegacyMonthRedirect /> },
           { path: 'installningar', element: <SettingsPage /> },
         ],
       },

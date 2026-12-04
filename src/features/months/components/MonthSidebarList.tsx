@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
-import { formatYearMonthTitle, toRouteParam } from '@/shared/domain/yearMonth'
+import { formatYearMonthTitle } from '@/shared/domain/yearMonth'
+import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useMonths } from '../api/useMonths'
 
@@ -12,7 +13,7 @@ export function MonthSidebarList({ householdId }: { householdId: string }) {
       {months.map((m) => (
         <li key={m.id}>
           <NavLink
-            to={`/hushall/${householdId}/manad/${toRouteParam(m)}`}
+            to={paths.economyMonth(householdId, m)}
             className="block rounded-md px-3 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium"
           >
             {formatYearMonthTitle(m)}

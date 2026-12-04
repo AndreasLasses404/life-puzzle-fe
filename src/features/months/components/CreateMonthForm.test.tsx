@@ -78,7 +78,10 @@ function mockBackend({
 }
 
 async function openForm() {
-  renderWithProviders(null, { routes: appRoutes, route: `/hushall/${household.id}/manad/2027-01` })
+  renderWithProviders(null, {
+    routes: appRoutes,
+    route: `/hushall/${household.id}/ekonomi/manad/2027-01`,
+  })
   expect(await screen.findByText('januari 2027 finns inte än')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Skapa januari' }))
   return screen.findByRole('heading', { name: 'Skapa januari 2027' })
@@ -198,7 +201,7 @@ describe('CreateMonthForm', () => {
     )
     renderWithProviders(null, {
       routes: appRoutes,
-      route: `/hushall/${household.id}/manad/2027-01`,
+      route: `/hushall/${household.id}/ekonomi/manad/2027-01`,
     })
     await screen.findByText('januari 2027 finns inte än')
     await userEvent.click(screen.getByRole('button', { name: 'Skapa januari' }))

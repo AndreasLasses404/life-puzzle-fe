@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
-import { Link, Outlet, useNavigate, useParams } from 'react-router-dom'
-import { MonthSidebarList } from '@/features/months/components/MonthSidebarList'
+import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/apiError'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useHousehold } from './api/useHouseholds'
 import { HouseholdSwitcher } from './components/HouseholdSwitcher'
 import { UserMenu } from './components/UserMenu'
+import { MobileNavDrawer } from './navigation/MobileNavDrawer'
+import { SectionNav } from './navigation/SectionNav'
 import { CurrentHouseholdContext } from './CurrentHouseholdContext'
 import { setLastHouseholdId } from './lastHousehold'
 
@@ -35,20 +36,15 @@ export function HouseholdLayout() {
     <CurrentHouseholdContext.Provider value={household}>
       <div className="min-h-screen lg:flex">
         <header className="flex items-center justify-between border-b px-2 py-2 lg:hidden">
-          <HouseholdSwitcher />
+          <div className="flex items-center gap-1">
+            <MobileNavDrawer householdId={household.id} />
+            <HouseholdSwitcher />
+          </div>
           <UserMenu />
         </header>
         <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r p-4 lg:flex">
-          <nav aria-label="Hushåll" className="flex flex-1 flex-col gap-4">
-            <HouseholdSwitcher />
-            <MonthSidebarList householdId={household.id} />
-            <Link
-              to={`/hushall/${household.id}/installningar`}
-              className="rounded-md px-3 py-2 text-sm hover:bg-accent"
-            >
-              Inställningar
-            </Link>
-          </nav>
+          <HouseholdSwitcher />
+          <SectionNav householdId={household.id} />
           <UserMenu />
         </aside>
         <main className="flex-1 p-4">

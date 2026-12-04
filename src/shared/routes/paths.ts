@@ -1,0 +1,15 @@
+import { toRouteParam, type YearMonth } from '@/shared/domain/yearMonth'
+
+/** Single source of truth for in-app URLs. Route definitions live in `app/router.tsx`. */
+const household = (householdId: string) => `/hushall/${householdId}`
+const economy = (householdId: string) => `${household(householdId)}/ekonomi`
+
+export const paths = {
+  /** Household home: redirects to the default section. */
+  household,
+  settings: (householdId: string) => `${household(householdId)}/installningar`,
+  /** Economy section root: redirects to the current month. */
+  economy,
+  economyMonth: (householdId: string, ym: YearMonth | string) =>
+    `${economy(householdId)}/manad/${typeof ym === 'string' ? ym : toRouteParam(ym)}`,
+}
