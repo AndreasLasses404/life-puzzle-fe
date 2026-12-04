@@ -53,7 +53,9 @@ Shapes: `GroceryListResponse { id, householdId, name, createdAtUtc, updatedAtUtc
 `GroceryItemResponse { id, groceryListId, name, quantity?, isChecked, createdAtUtc, updatedAtUtc? }`.
 Error codes: `GroceryList.NotFound`, `GroceryItem.NotFound`, `GroceryList.Full`.
 
-SignalR hub `{apiBaseUrl}/hubs/grocery-lists`:
+SignalR hub `{apiBaseUrl}/hubs/households` (renamed from `/hubs/grocery-lists` by backend commit `604b4e8` on
+`feature/pantry`, which builds on the grocery-lists commit; the same connection will also carry pantry
+events — the frontend ignores those until the Skafferi section exists):
 
 - Auth: Firebase ID token as `access_token` query parameter (`accessTokenFactory`). The server
   closes the connection when the token expires (1 h); the client must reconnect with a fresh token.
@@ -157,7 +159,7 @@ Add `@microsoft/signalr` (official client). Approved in conversation.
 - `createGroceryHubConnection({ baseUrl, getToken })` in the feature — builds a
   `HubConnection` with `accessTokenFactory: getToken` (the existing `useAuth().getIdToken`, which
   returns a fresh token when needed) and `withAutomaticReconnect()`. Hub URL from `env.apiBaseUrl`
-  + `/hubs/grocery-lists`; no new env var.
+  + `/hubs/households`; no new env var.
 - `useGroceryRealtime(householdId)`, called by `GroceryListsLayout`:
   - start → `JoinHousehold` → invalidate `groceryListKeys.all(householdId)` (catch up);
   - `onreconnected` → join again → invalidate;
@@ -197,8 +199,8 @@ Add `@microsoft/signalr` (official client). Approved in conversation.
 
 - Frontend work on a new branch `feature/grocery-lists` cut from `feature/frontend-v1`, opened as its
   own PR (based on `feature/frontend-v1` until PR #1 merges, then retargeted to `main`).
-- Deploying it needs the backend branch `feature/grocery-lists` pushed and deployed first; the
-  frontend PR says so.
+- Deploying it needs the backend branch `feature/pantry` (which contains `feature/grocery-lists`)
+  pushed and deployed first; the frontend PR says so.
 
 ## Left to the builder
 

@@ -16,7 +16,7 @@
 - All UI copy Swedish, exactly as written in this plan/spec.
 - List name 1–100 chars (trimmed); item name 1–200; quantity 0–50, blank → `null`. List cap 500 items (`GroceryList.Full`).
 - Lists newest first; items oldest first (API order) — never re-sort client-side by anything else.
-- Hub path `${env.apiBaseUrl}/hubs/grocery-lists`; methods `JoinHousehold(householdId)`, `LeaveHousehold(householdId)`; events `GroceryListCreated|Updated|Deleted`, `GroceryItemCreated|Updated|Deleted`.
+- Hub path `${env.apiBaseUrl}/hubs/households`; methods `JoinHousehold(householdId)`, `LeaveHousehold(householdId)`; events `GroceryListCreated|Updated|Deleted`, `GroceryItemCreated|Updated|Deleted`.
 - Components never call `useApi` or SignalR directly — only hooks from `api/` and `realtime/`. All URLs via `shared/routes/paths.ts`.
 - Done = `npm run typecheck && npm run lint && npm test` green (and `npm run e2e` from Task 8 on).
 
@@ -183,7 +183,7 @@ interface GroceryHubConnection {
   onReconnecting(cb: () => void): void; onReconnected(cb: () => void): void; onClose(cb: (error?: Error) => void): void
 }
 createGroceryHubConnection(opts: { baseUrl: string; getToken: () => Promise<string | null> }): GroceryHubConnection
-  // HubConnectionBuilder().withUrl(`${baseUrl}/hubs/grocery-lists`, { accessTokenFactory: async () => (await getToken()) ?? '' })
+  // HubConnectionBuilder().withUrl(`${baseUrl}/hubs/households`, { accessTokenFactory: async () => (await getToken()) ?? '' })
   //   .withAutomaticReconnect().build()
 // GroceryHubProvider({ createConnection?, children }) — default factory uses useAuth().getIdToken + env.apiBaseUrl
 useGroceryHubFactory(): () => GroceryHubConnection

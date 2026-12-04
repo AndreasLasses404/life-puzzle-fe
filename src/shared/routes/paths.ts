@@ -3,6 +3,7 @@ import { toRouteParam, type YearMonth } from '@/shared/domain/yearMonth'
 /** Single source of truth for in-app URLs. Route definitions live in `app/router.tsx`. */
 const household = (householdId: string) => `/hushall/${householdId}`
 const economy = (householdId: string) => `${household(householdId)}/ekonomi`
+const groceryLists = (householdId: string) => `${household(householdId)}/inkopslistor`
 
 export const paths = {
   /** Household home: redirects to the default section. */
@@ -12,4 +13,7 @@ export const paths = {
   economy,
   economyMonth: (householdId: string, ym: YearMonth | string) =>
     `${economy(householdId)}/manad/${typeof ym === 'string' ? ym : toRouteParam(ym)}`,
+  /** Grocery lists section root: redirects to the last used or newest list. */
+  groceryLists,
+  groceryList: (householdId: string, listId: string) => `${groceryLists(householdId)}/${listId}`,
 }

@@ -23,6 +23,9 @@ export const errorMessagesByCode: Record<string, string> = {
   'Month.ParticipantHasEntries': 'Någon du tog bort har inkomster eller utgifter den här månaden.',
   'Income.NotFound': 'Inkomsten hittades inte.',
   'Expense.NotFound': 'Utgiften hittades inte.',
+  'GroceryList.NotFound': 'Listan hittades inte.',
+  'GroceryItem.NotFound': 'Varan hittades inte.',
+  'GroceryList.Full': 'Listan är full (max 500 varor).',
 }
 
 export function errorMessage(error: unknown): string {
