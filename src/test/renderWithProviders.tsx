@@ -8,6 +8,9 @@ import {
   type RouteObject,
 } from 'react-router-dom'
 import { createQueryClient } from '@/app/queryClient'
+import type { GroceryHubFactory } from '@/features/grocery-lists/realtime/groceryHubContext'
+import { GroceryHubProvider } from '@/features/grocery-lists/realtime/GroceryHubProvider'
+import { createNoopGroceryHub } from '@/features/grocery-lists/realtime/noopGroceryHub'
 import { ApiProvider } from '@/shared/api/ApiProvider'
 import type { AuthContextValue } from '@/shared/auth/AuthContext'
 import { Toaster } from '@/shared/ui/sonner'
@@ -19,18 +22,23 @@ export interface RenderOptions {
   route?: string
   routes?: RouteObject[]
   queryClient?: QueryClient
+  /** Hub connections for the grocery lists; defaults to one that never pushes events. */
+  hub?: GroceryHubFactory
 }
 
 /** The app's providers (query client, auth, API, toaster) around `children`; also a `renderHook` wrapper. */
 export function createProviders({
   auth = {},
   queryClient = createQueryClient({ queryRetry: 0 }),
-}: Pick<RenderOptions, 'auth' | 'queryClient'> = {}) {
+  hub = createNoopGroceryHub,
+}: Pick<RenderOptions, 'auth' | 'queryClient' | 'hub'> = {}) {
   return function Providers({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
         <FakeAuthProvider overrides={auth}>
-          <ApiProvider baseUrl={API_BASE_URL}>{children}</ApiProvider>
+          <ApiProvider baseUrl={API_BASE_URL}>
+            <GroceryHubProvider createConnection={hub}>{children}</GroceryHubProvider>
+          </ApiProvider>
           <Toaster />
         </FakeAuthProvider>
       </QueryClientProvider>
@@ -40,9 +48,9 @@ export function createProviders({
 
 export function renderWithProviders(
   ui: ReactNode,
-  { auth = {}, route = '/', routes, queryClient }: RenderOptions = {},
+  { auth = {}, route = '/', routes, queryClient, hub }: RenderOptions = {},
 ): RenderResult {
-  const Providers = createProviders({ auth, queryClient })
+  const Providers = createProviders({ auth, queryClient, hub })
   const content = routes ? (
     <RouterProvider router={createMemoryRouter(routes, { initialEntries: [route] })} />
   ) : (
