@@ -1,4 +1,7 @@
 import type {
+  GroceryItemResponse,
+  GroceryListDetailResponse,
+  GroceryListResponse,
   HouseholdResponse,
   MemberResponse,
   MonthDetailResponse,
@@ -19,6 +22,10 @@ export const ids = {
   insuranceErik: '55555555-5555-4555-8555-555555555553',
   liv: '22222222-2222-4222-8222-222222222223',
   invitation: '66666666-6666-4666-8666-666666666661',
+  groceryListIca: '88888888-8888-4888-8888-888888888881',
+  groceryListSystemet: '88888888-8888-4888-8888-888888888882',
+  groceryItemMilk: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+  groceryItemBread: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
 } as const
 
 const createdAtUtc = '2026-11-01T08:00:00Z'
@@ -112,3 +119,45 @@ export const monthDec2026 = {
   createdAtUtc: '2026-12-01T08:00:00Z',
   updatedAtUtc: null,
 } satisfies MonthDetailResponse
+
+export const groceryListIca = {
+  id: ids.groceryListIca,
+  householdId: ids.household,
+  name: 'ICA',
+  createdAtUtc: '2026-12-02T08:00:00Z',
+  updatedAtUtc: null,
+} satisfies GroceryListResponse
+
+export const groceryListSystemet = {
+  id: ids.groceryListSystemet,
+  householdId: ids.household,
+  name: 'Systemet',
+  createdAtUtc: '2026-12-01T08:00:00Z',
+  updatedAtUtc: null,
+} satisfies GroceryListResponse
+
+export const groceryItemMilk = {
+  id: ids.groceryItemMilk,
+  groceryListId: ids.groceryListIca,
+  name: 'Mjölk',
+  quantity: '2 l',
+  isChecked: false,
+  createdAtUtc: '2026-12-02T09:00:00Z',
+  updatedAtUtc: null,
+} satisfies GroceryItemResponse
+
+export const groceryItemBread = {
+  id: ids.groceryItemBread,
+  groceryListId: ids.groceryListIca,
+  name: 'Bröd',
+  quantity: null,
+  isChecked: true,
+  createdAtUtc: '2026-12-02T09:05:00Z',
+  updatedAtUtc: '2026-12-02T10:00:00Z',
+} satisfies GroceryItemResponse
+
+/** ICA with Mjölk (to buy) and Bröd (ticked). */
+export const groceryListIcaDetail = {
+  ...groceryListIca,
+  items: [groceryItemMilk, groceryItemBread],
+} satisfies GroceryListDetailResponse

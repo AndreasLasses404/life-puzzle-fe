@@ -14,4 +14,9 @@ describe('paths', () => {
     )
     expect(paths.economyMonth('h1', '2026-12')).toBe('/hushall/h1/ekonomi/manad/2026-12')
   })
+
+  it('builds grocery list URLs', () => {
+    expect(paths.groceryLists('h1')).toBe('/hushall/h1/inkopslistor')
+    expect(paths.groceryList('h1', 'l1')).toBe('/hushall/h1/inkopslistor/l1')
+  })
 })

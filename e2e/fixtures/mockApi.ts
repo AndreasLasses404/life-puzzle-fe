@@ -1,5 +1,10 @@
 import type { Page, Route } from '@playwright/test'
-import type { MonthDetailResponse, SettlementResponse } from '../../src/shared/api/types'
+import type {
+  GroceryItemResponse,
+  GroceryListDetailResponse,
+  MonthDetailResponse,
+  SettlementResponse,
+} from '../../src/shared/api/types'
 import {
   household,
   ids,
@@ -34,6 +39,7 @@ function json(route: Route, body: unknown, status = 200) {
 export async function mockApi(target: Page) {
   const months: MonthDetailResponse[] = [structuredClone(monthDec2026) as MonthDetailResponse]
   const base = `/api/households/${household.id}`
+  const groceryLists: GroceryListDetailResponse[] = []
 
   await target.route(`${API}/api/**`, async (route) => {
     const request = route.request()
@@ -41,6 +47,9 @@ export async function mockApi(target: Page) {
     const method = request.method()
 
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS })
+    if (pathname.startsWith(`${base}/grocery-lists`)) {
+      return groceryRoute(route, groceryLists, pathname.slice(`${base}/grocery-lists`.length))
+    }
     if (method === 'GET') {
       if (pathname === '/api/me/invitations') return json(route, page([]))
       if (pathname === '/api/households') return json(route, page([household]))
@@ -93,4 +102,73 @@ export async function mockApi(target: Page) {
     }
     return json(route, { status: 404, title: `No mock for ${method} ${pathname}` }, 404)
   })
+}
+
+/** In-memory grocery lists (start empty). `path` is what follows `.../grocery-lists`. */
+function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: string) {
+  const request = route.request()
+  const method = request.method()
+  const now = () => new Date().toISOString()
+  const summary = (l: GroceryListDetailResponse) => ({
+    id: l.id,
+    householdId: l.householdId,
+    name: l.name,
+    createdAtUtc: l.createdAtUtc,
+    updatedAtUtc: l.updatedAtUtc,
+  })
+  const [, listId, items, itemId] = path.split('/')
+  const list = lists.find((l) => l.id === listId)
+  const notFound = () => json(route, { status: 404, errorCode: 'GroceryList.NotFound' }, 404)
+
+  if (!listId) {
+    if (method === 'GET') return json(route, page([...lists].reverse().map(summary)))
+    if (method === 'POST') {
+      const created: GroceryListDetailResponse = {
+        id: crypto.randomUUID(),
+        householdId: household.id,
+        name: (request.postDataJSON() as { name: string }).name,
+        items: [],
+        createdAtUtc: now(),
+        updatedAtUtc: null,
+      }
+      lists.push(created)
+      return json(route, summary(created), 201)
+    }
+  }
+  if (!list) return notFound()
+  if (!items) {
+    if (method === 'GET') return json(route, list)
+    if (method === 'PUT') {
+      list.name = (request.postDataJSON() as { name: string }).name
+      return json(route, summary(list))
+    }
+    if (method === 'DELETE') {
+      lists.splice(lists.indexOf(list), 1)
+      return route.fulfill({ status: 204, headers: CORS_HEADERS })
+    }
+  }
+  if (!itemId && method === 'POST') {
+    const body = request.postDataJSON() as { name: string; quantity: string | null }
+    const item: GroceryItemResponse = {
+      ...body,
+      id: crypto.randomUUID(),
+      groceryListId: list.id,
+      isChecked: false,
+      createdAtUtc: now(),
+      updatedAtUtc: null,
+    }
+    list.items.push(item)
+    return json(route, item, 201)
+  }
+  const item = list.items.find((i) => i.id === itemId)
+  if (!item) return json(route, { status: 404, errorCode: 'GroceryItem.NotFound' }, 404)
+  if (method === 'PUT') {
+    Object.assign(item, request.postDataJSON(), { updatedAtUtc: now() })
+    return json(route, item)
+  }
+  if (method === 'DELETE') {
+    list.items.splice(list.items.indexOf(item), 1)
+    return route.fulfill({ status: 204, headers: CORS_HEADERS })
+  }
+  return notFound()
 }

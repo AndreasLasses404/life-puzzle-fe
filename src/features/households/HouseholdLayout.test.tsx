@@ -95,6 +95,7 @@ describe('HouseholdLayout', () => {
       'Ekonomi',
       'December 2026',
       'November 2026',
+      'Inköpslista',
       'Inställningar',
     ])
     expect(links[0]).toHaveAttribute('href', `/hushall/${ids.household}/ekonomi`)
@@ -111,9 +112,10 @@ describe('HouseholdLayout', () => {
     await screen.findByRole('heading', { name: 'Inställningar-sida' })
     const nav = screen.getByRole('navigation', { hidden: true, name: 'Hushåll' })
     const links = within(nav).getAllByRole('link', { hidden: true })
-    expect(links.map((l) => l.textContent)).toEqual(['Ekonomi', 'Inställningar'])
+    expect(links.map((l) => l.textContent)).toEqual(['Ekonomi', 'Inköpslista', 'Inställningar'])
     expect(links[0]).not.toHaveAttribute('aria-current')
-    expect(links[1]).toHaveAttribute('aria-current', 'page')
+    expect(links[1]).toHaveAttribute('href', `/hushall/${ids.household}/inkopslistor`)
+    expect(links[2]).toHaveAttribute('aria-current', 'page')
   })
 
   it('opens the household root on the current month of Ekonomi', async () => {
