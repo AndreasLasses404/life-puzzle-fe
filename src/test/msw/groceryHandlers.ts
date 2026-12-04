@@ -18,8 +18,13 @@ const nextId = () => `dddddddd-dddd-4ddd-8ddd-${String(++sequence).padStart(12, 
 export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
   const lists: GroceryListDetailResponse[] = structuredClone(initial)
   const base = `${API_BASE_URL}/api/households/${ids.household}/grocery-lists`
-  const summary = ({ items: _items, ...list }: GroceryListDetailResponse): GroceryListResponse =>
-    list
+  const summary = (list: GroceryListDetailResponse): GroceryListResponse => ({
+    id: list.id,
+    householdId: list.householdId,
+    name: list.name,
+    createdAtUtc: list.createdAtUtc,
+    updatedAtUtc: list.updatedAtUtc,
+  })
   const find = (id: unknown) => lists.find((l) => l.id === id)
   const notFound = (errorCode: string) =>
     HttpResponse.json({ status: 404, errorCode }, { status: 404 })
