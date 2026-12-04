@@ -22,7 +22,7 @@ export function GroceryItemRow({ item, onToggle, onOpen }: Props) {
         type="button"
         onClick={onOpen}
         className={cn(
-          'flex flex-1 items-center gap-3 py-3 text-left hover:bg-accent',
+          'flex flex-1 items-center gap-3 py-3 pr-2 text-left hover:bg-accent',
           item.isChecked && 'text-muted-foreground line-through',
         )}
       >
