@@ -52,6 +52,14 @@ describe('GroceryListPage', () => {
     expect(within(ticked()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
   })
 
+  it('shows how many are left under the heading', async () => {
+    renderList()
+    await screen.findByRole('heading', { level: 1, name: 'ICA' })
+    expect(screen.getByText('1 kvar')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mjölk' }))
+    expect(screen.getByText('0 kvar')).toBeInTheDocument()
+  })
+
   it('adds an item and keeps focus in Vara', async () => {
     const { store } = renderList()
     const name = await screen.findByLabelText('Vara')

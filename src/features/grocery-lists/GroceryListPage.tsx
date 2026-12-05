@@ -70,17 +70,20 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <GroceryListSwitcher householdId={householdId} current={list} />
-        <GroceryListMenu householdId={householdId} list={list} />
-      </div>
+      <header>
+        <div className="flex items-center justify-between gap-2">
+          <GroceryListSwitcher householdId={householdId} current={list} />
+          <GroceryListMenu householdId={householdId} list={list} />
+        </div>
+        <p className="text-sm text-muted-foreground">{`${toBuy.length} kvar`}</p>
+      </header>
       {status === 'reconnecting' || status === 'offline' ? (
         <p role="status" className="text-sm text-muted-foreground">
           Återansluter…
         </p>
       ) : null}
       <AddItemForm householdId={householdId} listId={listId} />
-      <ul aria-label="Att köpa" className="divide-y">
+      <ul aria-label="Att köpa" className="divide-y divide-secondary rounded-[20px] bg-card px-3">
         {toBuy.map((item) => (
           <GroceryItemRow
             key={item.id}
@@ -92,7 +95,7 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
       </ul>
       {checked.length > 0 && (
         <section aria-labelledby={checkedHeadingId} className="flex flex-col gap-1">
-          <div className="flex items-center justify-between border-b pb-1">
+          <div className="flex items-center justify-between px-1">
             <h2 id={checkedHeadingId} className="text-sm font-medium text-muted-foreground">
               {`Avbockat (${checked.length})`}
             </h2>
@@ -105,7 +108,10 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
               Rensa
             </Button>
           </div>
-          <ul aria-label="Avbockat" className="divide-y">
+          <ul
+            aria-label="Avbockat"
+            className="divide-y divide-secondary rounded-[20px] bg-card px-3"
+          >
             {checked.map((item) => (
               <GroceryItemRow
                 key={item.id}

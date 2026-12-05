@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { FormError } from '@/shared/ui/FormError'
 import { Input } from '@/shared/ui/input'
@@ -11,6 +12,8 @@ import {
   toItemBody,
   type GroceryItemFormValues,
 } from '../domain/groceryItemForm'
+
+const field = 'h-12 rounded-[14px] bg-card text-[15px]'
 
 /** Always-visible add row; stays focused on "Vara" so several items can be typed in a row. */
 export function AddItemForm({ householdId, listId }: { householdId: string; listId: string }) {
@@ -46,12 +49,15 @@ export function AddItemForm({ householdId, listId }: { householdId: string; list
       noValidate
       className="flex flex-col gap-2"
     >
-      <div className="flex items-end gap-2">
-        <div className="flex flex-1 flex-col gap-1">
-          <Label htmlFor="grocery-item-name">Vara</Label>
+      <div className="flex items-center gap-2">
+        <div className="flex flex-1">
+          <Label htmlFor="grocery-item-name" className="sr-only">
+            Vara
+          </Label>
           <Input
             id="grocery-item-name"
-            placeholder="Lägg till vara…"
+            className={field}
+            placeholder="Lägg till vara, t.ex. havremjölk"
             autoComplete="off"
             aria-invalid={errors.name ? true : undefined}
             {...nameField}
@@ -61,17 +67,27 @@ export function AddItemForm({ householdId, listId }: { householdId: string; list
             }}
           />
         </div>
-        <div className="flex w-24 flex-col gap-1">
-          <Label htmlFor="grocery-item-quantity">Mängd</Label>
+        <div className="flex w-20">
+          <Label htmlFor="grocery-item-quantity" className="sr-only">
+            Mängd
+          </Label>
           <Input
             id="grocery-item-quantity"
+            className={field}
+            placeholder="Mängd"
             autoComplete="off"
             aria-invalid={errors.quantity ? true : undefined}
             {...register('quantity')}
           />
         </div>
-        <Button type="submit" disabled={isSubmitting}>
-          Lägg till
+        <Button
+          type="submit"
+          size="icon"
+          aria-label="Lägg till"
+          disabled={isSubmitting}
+          className="size-12 shrink-0 rounded-[14px]"
+        >
+          <Plus aria-hidden className="size-[22px]" />
         </Button>
       </div>
       {errors.name && <p className="text-destructive text-sm">{errors.name.message}</p>}
