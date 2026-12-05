@@ -1,20 +1,50 @@
 import type { ComponentType } from 'react'
-import { ShoppingCart, Wallet, type LucideProps } from 'lucide-react'
-import { GroceryListsNav } from '@/features/grocery-lists/components/GroceryListsNav'
-import { MonthSidebarList } from '@/features/months/components/MonthSidebarList'
+import {
+  CalendarDays,
+  Check,
+  CookingPot,
+  Package,
+  ShoppingCart,
+  Wallet,
+  type LucideProps,
+} from 'lucide-react'
 import { paths } from '@/shared/routes/paths'
+
+/** Colour pair of a section's icon tile in the features sheet. */
+export type TileTone = 'navy' | 'blue' | 'gold' | 'rose'
 
 export interface HouseholdSection {
   label: string
   icon: ComponentType<LucideProps>
   /** Section root; the section is active for every URL below it. */
   to: (householdId: string) => string
-  /** Section-specific navigation, shown under the entry while the section is active. */
-  SubNav?: ComponentType<{ householdId: string }>
+  /** One line under the label in the features sheet. */
+  subtitle: string
+  tone: TileTone
 }
 
-/** Top-level sections of a household, in menu order. Add new sections (Skafferi) here. */
+/** Live sections of a household, in sheet order. Move an entry up from `comingSoonSections` when it ships. */
 export const householdSections: readonly HouseholdSection[] = [
-  { label: 'Ekonomi', icon: Wallet, to: paths.economy, SubNav: MonthSidebarList },
-  { label: 'Inköpslista', icon: ShoppingCart, to: paths.groceryLists, SubNav: GroceryListsNav },
+  {
+    label: 'Ekonomi',
+    icon: Wallet,
+    to: paths.economy,
+    subtitle: 'Månadens pengar och överföringar',
+    tone: 'navy',
+  },
+  {
+    label: 'Inköpslista',
+    icon: ShoppingCart,
+    to: paths.groceryLists,
+    subtitle: 'Det ni behöver handla',
+    tone: 'gold',
+  },
+]
+
+/** Announced in the features sheet, not yet reachable. */
+export const comingSoonSections: readonly { label: string; icon: ComponentType<LucideProps> }[] = [
+  { label: 'Skafferi', icon: Package },
+  { label: 'Schema', icon: CalendarDays },
+  { label: 'Matsedel', icon: CookingPot },
+  { label: 'Sysslor', icon: Check },
 ]

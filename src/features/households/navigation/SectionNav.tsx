@@ -1,4 +1,4 @@
-import { NavLink, useMatch } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { Settings } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { paths } from '@/shared/routes/paths'
@@ -31,9 +31,8 @@ export function SectionNav({
 }
 
 function SectionItem({ householdId, section }: { householdId: string; section: HouseholdSection }) {
-  const { label, icon: Icon, SubNav } = section
+  const { label, icon: Icon } = section
   const root = section.to(householdId)
-  const active = useMatch({ path: root, end: false }) !== null
   return (
     <li>
       {/* aria-current="true", not "page": the section stays current on every page below it. */}
@@ -45,11 +44,6 @@ function SectionItem({ householdId, section }: { householdId: string; section: H
         <Icon aria-hidden className="size-4" />
         {label}
       </NavLink>
-      {active && SubNav && (
-        <div className="mt-1 ml-4 border-l pl-2">
-          <SubNav householdId={householdId} />
-        </div>
-      )}
     </li>
   )
 }
