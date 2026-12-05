@@ -19,9 +19,14 @@ export function useGroceryLists(householdId: string) {
 }
 
 /** One list with all its items, oldest item first. */
-export function useGroceryList(householdId: string, listId: string) {
+export function useGroceryList(
+  householdId: string,
+  listId: string,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const api = useApi()
   return useQuery({
+    enabled,
     queryKey: groceryListKeys.detail(householdId, listId),
     queryFn: async (): Promise<GroceryListDetailResponse> =>
       unwrap(

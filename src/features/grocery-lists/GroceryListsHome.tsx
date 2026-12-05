@@ -4,7 +4,7 @@ import { paths } from '@/shared/routes/paths'
 import { Button } from '@/shared/ui/button'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useGroceryLists } from './api/useGroceryLists'
-import { getLastGroceryListId } from './lastGroceryList'
+import { getLastGroceryListId, pickDefaultList } from './lastGroceryList'
 import { newListSearch } from './newListParam'
 
 /** Section landing: the last used list, else the newest, else an empty state. */
@@ -15,8 +15,7 @@ export function GroceryListsHome() {
   if (error && !lists) return <ErrorRetry error={error} onRetry={() => void refetch()} />
   if (!lists) return <p className="text-muted-foreground">Laddar…</p>
 
-  const lastId = getLastGroceryListId(householdId)
-  const target = lists.find((l) => l.id === lastId) ?? lists[0]
+  const target = pickDefaultList(lists, getLastGroceryListId(householdId))
   if (target) return <Navigate to={paths.groceryList(householdId, target.id)} replace />
 
   return (

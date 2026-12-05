@@ -10,9 +10,12 @@ test.beforeEach(async ({ page }) => {
   await mockApi(page)
 })
 
-test('lands on the current month of the household', async ({ page }) => {
+test('lands on Home; its summary card opens the current month', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T12:00:00'))
   await page.goto('/')
+  await expect(page).toHaveURL(`/hushall/${household.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: household.name })).toBeVisible()
+  await page.getByRole('link', { name: /Alla behåller i december/ }).click()
   await expect(page).toHaveURL(`/hushall/${household.id}/ekonomi/manad/2026-12`)
 })
 

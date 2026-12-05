@@ -4,6 +4,7 @@ import { CreateHouseholdPage } from '@/features/households/CreateHouseholdPage'
 import { HomeRedirect } from '@/features/households/HomeRedirect'
 import { HouseholdLayout } from '@/features/households/HouseholdLayout'
 import { SettingsPage } from '@/features/households/SettingsPage'
+import { HomePage } from '@/features/home/HomePage'
 import { GroceryListsHome } from '@/features/grocery-lists/GroceryListsHome'
 import { GroceryListsLayout } from '@/features/grocery-lists/GroceryListsLayout'
 import { GroceryListPage } from '@/features/grocery-lists/GroceryListPage'
@@ -25,7 +26,7 @@ export const appRoutes: RouteObject[] = [
         path: '/hushall/:householdId',
         element: <HouseholdLayout />,
         children: [
-          { index: true, element: <Navigate to="ekonomi" replace /> },
+          { index: true, element: <HomePage /> },
           {
             path: 'ekonomi',
             children: [
