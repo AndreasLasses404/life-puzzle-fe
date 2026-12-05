@@ -76,7 +76,26 @@ describe('MonthPage', () => {
     )
     expect(within(settlement).getByRole('group', { name: 'Anna' })).toBeInTheDocument()
     expect(within(settlement).getByText('Anna → Erik')).toBeInTheDocument()
-    expect(within(settlement).getByText('Matandel per person')).toBeInTheDocument()
+    expect(within(settlement).getByText('Till matkontot per person')).toBeInTheDocument()
+  })
+
+  it('shows the settlement summary on the Avräkning tab', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Avräkning' }))
+    const settlement = screen.getByRole('tabpanel', { name: 'Avräkning' })
+    expect(
+      within(settlement).getByRole('region', { name: 'Alla behåller i december' }),
+    ).toBeInTheDocument()
+  })
+
+  it('has one layout only: no desktop columns', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    expect(screen.queryByRole('region', { name: 'Utgifter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Lägg till' })).toBeNull()
   })
 
   it('transfer strip shows the transfer; clicking it selects Avräkning', async () => {

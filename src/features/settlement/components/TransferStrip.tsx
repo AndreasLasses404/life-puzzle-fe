@@ -13,7 +13,7 @@ export function TransferStrip({ transfers, memberNames, onOpen }: Props) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col gap-1 rounded-md border bg-background px-3 py-2 text-left text-sm"
+      className="flex w-full flex-col gap-1 rounded-[14px] bg-hero px-3.5 py-2.5 text-left text-sm text-white"
     >
       {transfers.length === 0 ? (
         <span>Alla är jämnt</span>
@@ -21,7 +21,7 @@ export function TransferStrip({ transfers, memberNames, onOpen }: Props) {
         transfers.map((t) => (
           <span key={`${t.fromMemberId}-${t.toMemberId}`} className="flex justify-between">
             <span>{`${nameOf(memberNames, t.fromMemberId)} → ${nameOf(memberNames, t.toMemberId)}`}</span>
-            <span className="tabular-nums">{formatSek(t.amount)}</span>
+            <span className="font-bold text-gold tabular-nums">{formatSek(t.amount)}</span>
           </span>
         ))
       )}

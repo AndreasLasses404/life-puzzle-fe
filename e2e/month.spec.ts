@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { household } from '../src/test/msw/fixtures'
 import { mockApi } from './fixtures/mockApi'
 
-/** The month screen renders a phone and a desktop layout; only one is visible. */
+/** The amount also shows in the settlement panel; take the one on screen. */
 const visible = (page: Page, text: string | RegExp): Locator =>
   page.getByText(text).locator('visible=true').first()
 
@@ -19,15 +19,12 @@ test('lands on Home; its summary card opens the current month', async ({ page })
   await expect(page).toHaveURL(`/hushall/${household.id}/ekonomi/manad/2026-12`)
 })
 
-test('quick add: a new expense appears and the transfer changes', async ({ page, isMobile }) => {
+test('quick add: a new expense appears and the transfer changes', async ({ page }) => {
   await page.goto('/hushall/11111111-1111-4111-8111-111111111111/ekonomi/manad/2026-12')
   await expect(visible(page, 'Hyra')).toBeVisible()
   await expect(visible(page, /1\s240\s?kr/)).toBeVisible()
 
-  await page
-    .getByRole('button', { name: isMobile ? 'Lägg till' : '+ Lägg till' })
-    .last()
-    .click()
+  await page.getByRole('button', { name: 'Lägg till', exact: true }).click()
   await page.getByLabel('Belopp').fill('450')
   await page.getByLabel('Beskrivning').fill('Internet')
   await page.getByRole('dialog').getByRole('button', { name: 'Lägg till', exact: true }).click()

@@ -12,6 +12,7 @@ import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import {
   currentYearMonth,
   fromRouteParam,
+  monthName,
   toRouteParam,
   type YearMonth,
 } from '@/shared/domain/yearMonth'
@@ -53,7 +54,7 @@ function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) 
   const namesPending = members.isPending && !members.error
   const [editingFoodBudget, setEditingFoodBudget] = useState(false)
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <MonthHeader
         householdId={householdId}
         ym={ym}
@@ -125,12 +126,18 @@ function MonthContent({
       onSelect={(entry) => openSheet({ kind: 'income', entry })}
     />
   )
-  const settlement = <SettlementView settlement={month.settlement} memberNames={memberNames} />
+  const settlement = (
+    <SettlementView
+      settlement={month.settlement}
+      memberNames={memberNames}
+      monthName={monthName(month.month)}
+    />
+  )
 
   return (
     <>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)} className="lg:hidden">
-        <TabsList className="w-full">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)}>
+        <TabsList className="h-auto w-full rounded-[14px] bg-secondary p-1">
           <TabsTrigger value="utgifter">Utgifter</TabsTrigger>
           <TabsTrigger value="inkomster">Inkomster</TabsTrigger>
           <TabsTrigger value="avrakning">Avräkning</TabsTrigger>
@@ -157,7 +164,7 @@ function MonthContent({
           >
             +
           </Button>
-          <div className="pointer-events-auto w-full border-t bg-background p-2">
+          <div className="pointer-events-auto w-full px-5 pb-2">
             <TransferStrip
               transfers={month.settlement.transfers}
               memberNames={memberNames}
@@ -166,26 +173,6 @@ function MonthContent({
           </div>
         </div>
       </Tabs>
-      <div className="hidden gap-6 lg:grid lg:grid-cols-3">
-        <section aria-label="Inkomster" className="flex flex-col gap-2">
-          <h2 className="font-medium">Inkomster</h2>
-          {incomes}
-          <Button type="button" variant="outline" onClick={add('income')}>
-            + Lägg till
-          </Button>
-        </section>
-        <section aria-label="Utgifter" className="flex flex-col gap-2">
-          <h2 className="font-medium">Utgifter</h2>
-          {expenses}
-          <Button type="button" variant="outline" onClick={add('expense')}>
-            + Lägg till
-          </Button>
-        </section>
-        <section aria-label="Avräkning" className="flex flex-col gap-2">
-          <h2 className="font-medium">Avräkning</h2>
-          {settlement}
-        </section>
-      </div>
       {sheet && (
         <EntrySheet
           householdId={householdId}
