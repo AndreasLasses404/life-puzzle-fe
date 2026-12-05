@@ -31,7 +31,9 @@ export function ResponsiveSheet({ open, onOpenChange, title, children }: Props) 
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
         </DrawerHeader>
-        <div className="overflow-y-auto p-4 pt-0">{children}</div>
+        <div className="overflow-y-auto p-4 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </DrawerContent>
     </Drawer>
   )

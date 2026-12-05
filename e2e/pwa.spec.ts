@@ -38,6 +38,11 @@ test('app colours match the design', async ({ page, request }) => {
   expect(manifest.theme_color).toBe('#F8F1EC')
   expect(manifest.background_color).toBe('#F8F1EC')
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#F8F1EC')
+  // Without viewport-fit=cover iOS reports a zero safe-area inset and the bar sits under the home indicator.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    'content',
+    /viewport-fit=cover/,
+  )
   const font = await request.get('/fonts/plus-jakarta-sans-latin-wght-normal.woff2')
   expect(font.status()).toBe(200)
   expect(font.headers()['content-type']).toContain('font/woff2')

@@ -164,7 +164,7 @@ function MonthContent({
           >
             +
           </Button>
-          <div className="pointer-events-auto w-full px-5 pb-2">
+          <div className="pointer-events-auto w-full px-5 pb-6">
             <TransferStrip
               transfers={month.settlement.transfers}
               memberNames={memberNames}

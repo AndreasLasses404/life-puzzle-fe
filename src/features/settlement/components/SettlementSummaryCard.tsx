@@ -20,6 +20,9 @@ const cardClass = 'block rounded-[20px] bg-hero p-[18px] text-white'
 /** The month in one card: what everyone keeps, who sends whom what, and the food account share. */
 export function SettlementSummaryCard({ settlement, memberNames, monthName, to }: Props) {
   const keeps = equalLeftOver(settlement)
+  // The settlement carries each member's name, so transfers read right even before (or without) the members list.
+  const name = (id: string) =>
+    nameOf(memberNames, id, settlement.members.find((m) => m.memberId === id)?.name)
   const content = (
     <>
       <span className="text-sm text-hero-muted">{`Alla behåller i ${monthName}`}</span>
@@ -33,7 +36,7 @@ export function SettlementSummaryCard({ settlement, memberNames, monthName, to }
           <Row>Alla är jämnt</Row>
         ) : (
           settlement.transfers.map((t) => {
-            const label = `${nameOf(memberNames, t.fromMemberId)} → ${nameOf(memberNames, t.toMemberId)}`
+            const label = `${name(t.fromMemberId)} → ${name(t.toMemberId)}`
             return (
               <Row
                 key={`${t.fromMemberId}-${t.toMemberId}`}
@@ -75,10 +78,7 @@ function Row({
   children?: ReactNode
 }) {
   return (
-    <li
-      aria-label={label}
-      className="flex items-center gap-2.5 rounded-xl bg-hero-inset px-3 py-2.5 text-sm"
-    >
+    <li className="flex items-center gap-2.5 rounded-xl bg-hero-inset px-3 py-2.5 text-sm">
       {icon}
       <span className="flex-1">{label ?? children}</span>
       {amount !== undefined && <b className="text-gold tabular-nums">{formatSek(amount)}</b>}

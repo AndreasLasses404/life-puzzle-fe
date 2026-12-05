@@ -35,10 +35,11 @@ describe('SettlementSummaryCard', () => {
     )
     expect(screen.getByText('Alla behåller i december')).toBeInTheDocument()
     expect(screen.getByText(formatSek(13760), keepSpaces)).toBeInTheDocument()
-    const transfer = screen.getByRole('listitem', { name: 'Mira → Alex' })
-    expect(within(transfer).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
-    const food = screen.getByRole('listitem', { name: 'Till matkontot per person' })
-    expect(within(food).getByText(formatSek(3000), keepSpaces)).toBeInTheDocument()
+    const row = (label: string) => screen.getByText(label).closest('li') as HTMLElement
+    expect(within(row('Mira → Alex')).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
+    expect(
+      within(row('Till matkontot per person')).getByText(formatSek(3000), keepSpaces),
+    ).toBeInTheDocument()
   })
 
   it('says when nobody needs to send anything', () => {
@@ -50,7 +51,7 @@ describe('SettlementSummaryCard', () => {
       />,
     )
     expect(screen.getByText('Alla är jämnt')).toBeInTheDocument()
-    expect(screen.queryByRole('listitem', { name: /→/ })).toBeNull()
+    expect(screen.queryByText(/→/)).toBeNull()
   })
 
   it('is a link when given a target', () => {

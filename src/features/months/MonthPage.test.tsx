@@ -113,6 +113,8 @@ describe('MonthPage', () => {
     const strip = await screen.findByRole('button', { name: /Anna → Erik/ })
     const pinned = strip.closest('.fixed')
     expect(pinned).toHaveClass('bottom-(--bottom-nav-h)')
+    // The bar's raised centre button sticks up 20px; the strip must end above it.
+    expect(strip.parentElement).toHaveClass('pb-6')
     expect(pinned).not.toHaveClass('top-0')
   })
 

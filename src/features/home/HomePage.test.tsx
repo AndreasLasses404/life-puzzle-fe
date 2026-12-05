@@ -64,6 +64,27 @@ describe('HomePage', () => {
     expect(within(card).getByText(formatSek(27430), keepSpaces)).toBeInTheDocument()
   })
 
+  it('names the transfer from the settlement when members fail to load', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/members`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+    )
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(within(card).getByText('Anna → Erik')).toBeInTheDocument()
+  })
+
+  it('reads the amounts in the summary link to screen readers', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(card).toHaveAccessibleName(expect.stringContaining(formatSek(1240)))
+  })
+
   it('says when the month is not created', async () => {
     mockHouseholdData({ months: [] })
     mockGroceryData([])
