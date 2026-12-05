@@ -1,31 +1,69 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* No dark mode: no element ever gets .dark, so the shadcn components' dark: classes stay inert
+   (without this line Tailwind would apply them from the OS colour scheme). */
 @custom-variant dark (&:is(.dark *));
 
+/* Plus Jakarta Sans, self-hosted so the installed app works offline (SIL OFL 1.1, public/fonts/OFL.txt). */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* The design's palette. Components use these through Tailwind colours, never hex values. */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 1rem;
+  --background: #f8f1ec;
+  --foreground: #1e2f5c;
+  --card: #ffffff;
+  --card-foreground: #1e2f5c;
+  --popover: #ffffff;
+  --popover-foreground: #1e2f5c;
+  --primary: #2b4a8b;
+  --primary-foreground: #ffffff;
+  --secondary: #f0e4de;
+  --secondary-foreground: #1e2f5c;
+  --muted: #f0e4de;
+  --muted-foreground: #5e6378;
+  --accent: #f0e4de;
+  --accent-foreground: #1e2f5c;
+  --destructive: #a8564f;
+  --border: #e3d3cc;
+  --input: #e3d3cc;
+  --ring: #2b4a8b;
+  /* Dark summary card ("Alla behåller …"). */
+  --hero: #1e2f5c;
+  --hero-muted: #c9d2ea;
+  --hero-inset: #2b3f75;
+  --gold: #e6be74;
+  --warn: #fbebc8;
+  --warn-foreground: #5c4210;
+  --danger-soft: #f4e3df;
+  /* Height of the fixed bottom bar; pinned page controls sit above it. */
+  --bottom-nav-h: calc(4.75rem + env(safe-area-inset-bottom));
 }
 
 @theme inline {
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -48,6 +86,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-hero: var(--hero);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-inset: var(--hero-inset);
+  --color-gold: var(--gold);
+  --color-warn: var(--warn);
+  --color-warn-foreground: var(--warn-foreground);
+  --color-danger-soft: var(--danger-soft);
 }
 
 @layer base {
@@ -55,6 +100,6 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
   }
 }
