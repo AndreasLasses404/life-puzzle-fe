@@ -1,0 +1,87 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, ShoppingCart } from 'lucide-react'
+import { nameOf } from '@/features/members/memberNames'
+import type { SettlementResponse } from '@/shared/api/types'
+import { formatSek } from '@/shared/domain/money'
+import { equalLeftOver } from '../domain/equalLeftOver'
+
+interface Props {
+  settlement: SettlementResponse
+  memberNames: Map<string, string>
+  /** Lower-case month name, e.g. "december". */
+  monthName: string
+  /** Makes the whole card a link, e.g. from Home to the month. */
+  to?: string
+}
+
+const cardClass = 'block rounded-[20px] bg-hero p-[18px] text-white'
+
+/** The month in one card: what everyone keeps, who sends whom what, and the food account share. */
+export function SettlementSummaryCard({ settlement, memberNames, monthName, to }: Props) {
+  const keeps = equalLeftOver(settlement)
+  // The settlement carries each member's name, so transfers read right even before (or without) the members list.
+  const name = (id: string) =>
+    nameOf(memberNames, id, settlement.members.find((m) => m.memberId === id)?.name)
+  const content = (
+    <>
+      <span className="text-sm text-hero-muted">{`Alla behåller i ${monthName}`}</span>
+      {keeps !== null && (
+        <p className="mt-1 text-[30px] font-extrabold tracking-tight tabular-nums">
+          {formatSek(keeps)}
+        </p>
+      )}
+      <ul className="mt-3.5 flex flex-col gap-2">
+        {settlement.transfers.length === 0 ? (
+          <Row>Alla är jämnt</Row>
+        ) : (
+          settlement.transfers.map((t) => {
+            const label = `${name(t.fromMemberId)} → ${name(t.toMemberId)}`
+            return (
+              <Row
+                key={`${t.fromMemberId}-${t.toMemberId}`}
+                label={label}
+                icon={<ArrowRight aria-hidden className="size-[18px] text-gold" />}
+                amount={t.amount}
+              />
+            )
+          })
+        )}
+        <Row
+          label="Till matkontot per person"
+          icon={<ShoppingCart aria-hidden className="size-[18px] text-gold" />}
+          amount={settlement.foodSharePerMember}
+        />
+      </ul>
+    </>
+  )
+  return to ? (
+    <Link to={to} className={cardClass}>
+      {content}
+    </Link>
+  ) : (
+    <section aria-label={`Alla behåller i ${monthName}`} className={cardClass}>
+      {content}
+    </section>
+  )
+}
+
+function Row({
+  label,
+  icon,
+  amount,
+  children,
+}: {
+  label?: string
+  icon?: ReactNode
+  amount?: number
+  children?: ReactNode
+}) {
+  return (
+    <li className="flex items-center gap-2.5 rounded-xl bg-hero-inset px-3 py-2.5 text-sm">
+      {icon}
+      <span className="flex-1">{label ?? children}</span>
+      {amount !== undefined && <b className="text-gold tabular-nums">{formatSek(amount)}</b>}
+    </li>
+  )
+}

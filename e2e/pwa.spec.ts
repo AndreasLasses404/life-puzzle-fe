@@ -27,3 +27,23 @@ test('is installable: manifest opens standalone and every icon is served', async
     expect(res.headers()['content-type'], src).toContain('image/png')
   }
 })
+
+test('app colours match the design', async ({ page, request }) => {
+  await page.goto('/')
+  const href = (await page.locator('link[rel="manifest"]').getAttribute('href')) ?? ''
+  const manifest = (await (await request.get(href)).json()) as {
+    theme_color: string
+    background_color: string
+  }
+  expect(manifest.theme_color).toBe('#F8F1EC')
+  expect(manifest.background_color).toBe('#F8F1EC')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#F8F1EC')
+  // Without viewport-fit=cover iOS reports a zero safe-area inset and the bar sits under the home indicator.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    'content',
+    /viewport-fit=cover/,
+  )
+  const font = await request.get('/fonts/plus-jakarta-sans-latin-wght-normal.woff2')
+  expect(font.status()).toBe(200)
+  expect(font.headers()['content-type']).toContain('font/woff2')
+})

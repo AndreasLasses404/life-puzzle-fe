@@ -29,14 +29,14 @@ export function InvitationsSection({
   const revoke = useRevokeInvitation(householdId)
 
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Väntande inbjudningar</h2>
+    <section className="flex flex-col gap-3 rounded-[20px] bg-card px-[18px] py-4">
+      <h2 className="text-base font-bold">Väntande inbjudningar</h2>
       {!invitations ? (
         error && <ErrorRetry error={error} onRetry={() => void refetch()} />
       ) : invitations.length === 0 ? (
         <p className="text-muted-foreground text-sm">Inga väntande inbjudningar</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y divide-secondary">
           {invitations.map((i) => (
             <li key={i.id} className="flex items-center justify-between gap-2 py-2">
               <span>{i.email}</span>

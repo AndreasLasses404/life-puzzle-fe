@@ -27,10 +27,10 @@ export function MembersSection({
   const [adding, setAdding] = useState(false)
   const create = useCreateMember(householdId)
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Medlemmar</h2>
+    <section className="flex flex-col gap-3 rounded-[20px] bg-card px-[18px] py-4">
+      <h2 className="text-base font-bold">Medlemmar</h2>
       {members ? (
-        <ul aria-label="Medlemmar" className="divide-y">
+        <ul aria-label="Medlemmar" className="divide-y divide-secondary">
           {members.map((m) => (
             <MemberRow
               key={m.id}

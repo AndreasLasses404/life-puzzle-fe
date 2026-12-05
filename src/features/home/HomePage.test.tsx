@@ -1,0 +1,141 @@
+import { getDefaultNormalizer, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { appRoutes } from '@/app/router'
+import { setLastGroceryListId } from '@/features/grocery-lists/lastGroceryList'
+import { newListSearch } from '@/features/grocery-lists/newListParam'
+import type { GroceryListDetailResponse } from '@/shared/api/types'
+import { formatSek } from '@/shared/domain/money'
+import { paths } from '@/shared/routes/paths'
+import {
+  API_BASE_URL,
+  groceryItemMilk,
+  groceryListIcaDetail,
+  groceryListSystemet,
+  household,
+  monthDec2026,
+} from '@/test/msw/fixtures'
+import { mockGroceryData } from '@/test/msw/groceryHandlers'
+import { mockHouseholdData } from '@/test/msw/layoutHandlers'
+import { server } from '@/test/msw/server'
+import { renderWithProviders } from '@/test/renderWithProviders'
+
+/** formatSek uses non-breaking spaces; keep them when matching. */
+const keepSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
+
+const items = (total: number, checked: number) =>
+  Array.from({ length: total }, (_, i) => ({
+    ...groceryItemMilk,
+    id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, '0')}`,
+    name: `Vara ${i}`,
+    isChecked: i < checked,
+  }))
+
+const systemet: GroceryListDetailResponse = { ...groceryListSystemet, items: items(8, 3) }
+
+function renderHome() {
+  return renderWithProviders(null, { routes: appRoutes, route: paths.household(household.id) })
+}
+
+describe('HomePage', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T10:00:00'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('shows the date, the household and its members', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    renderHome()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hemma' })).toBeInTheDocument()
+    expect(screen.getByText('lördag 5 december')).toBeInTheDocument()
+    expect(await screen.findByTitle('Erik')).toBeInTheDocument()
+    expect(screen.getByTitle('Anna')).toBeInTheDocument()
+  })
+
+  it('summarises the current month', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(card).toHaveAttribute('href', paths.economyMonth(household.id, '2026-12'))
+    expect(within(card).getByText(formatSek(27430), keepSpaces)).toBeInTheDocument()
+  })
+
+  it('names the transfer from the settlement when members fail to load', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/members`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+    )
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(within(card).getByText('Anna → Erik')).toBeInTheDocument()
+  })
+
+  it('reads the amounts in the summary link to screen readers', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(card).toHaveAccessibleName(expect.stringContaining(formatSek(1240)))
+  })
+
+  it('says when the month is not created', async () => {
+    mockHouseholdData({ months: [] })
+    mockGroceryData([])
+    renderHome()
+    expect(await screen.findByRole('link', { name: /December är inte skapad än/ })).toHaveAttribute(
+      'href',
+      paths.economyMonth(household.id, '2026-12'),
+    )
+  })
+
+  it('shows items left in the last used list', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([groceryListIcaDetail, systemet])
+    setLastGroceryListId(household.id, systemet.id)
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Inköpslista/ })
+    expect(await within(card).findByText('5 kvar')).toBeInTheDocument()
+    expect(within(card).getByText('3 av 8 avbockade · Systemet')).toBeInTheDocument()
+    expect(card).toHaveAttribute('href', paths.groceryList(household.id, systemet.id))
+  })
+
+  it('offers to create a list when there is none', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Ingen lista än/ })
+    expect(card).toHaveAttribute('href', `${paths.groceryLists(household.id)}${newListSearch}`)
+  })
+
+  it('shows the food account', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Matkonto/ })
+    expect(within(card).getByText(formatSek(8000), keepSpaces)).toBeInTheDocument()
+    expect(
+      within(card).getByText(`per månad · ${formatSek(4000)} var`, keepSpaces),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the other cards when one query fails', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/grocery-lists`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+    )
+    renderHome()
+    expect(await screen.findByRole('button', { name: 'Försök igen' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', { name: /Alla behåller i december/ }),
+    ).toBeInTheDocument()
+  })
+})

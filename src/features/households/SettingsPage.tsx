@@ -4,6 +4,7 @@ import { useMembers } from '@/features/members/api/useMembers'
 import { MembersSection } from '@/features/members/components/MembersSection'
 import { Button } from '@/shared/ui/button'
 import { useRenameHousehold } from './api/useHouseholdMutations'
+import { AccountCard } from './components/AccountCard'
 import { DeleteHouseholdDialog } from './components/DeleteHouseholdDialog'
 import { NameSheet } from './components/NameSheet'
 import { useCurrentHousehold } from './CurrentHouseholdContext'
@@ -24,9 +25,11 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{household.name}</h1>
+    <div className="flex flex-col gap-4">
+      <h1 className="text-[26px] font-extrabold tracking-tight">Inställningar</h1>
+      <AccountCard />
+      <section className="flex items-center justify-between gap-2 rounded-[20px] bg-card px-[18px] py-4">
+        <h2 className="text-base font-bold">{household.name}</h2>
         {isOwner && (
           <Button
             type="button"
@@ -38,7 +41,7 @@ export function SettingsPage() {
             Byt namn
           </Button>
         )}
-      </div>
+      </section>
       <MembersSection
         householdId={household.id}
         members={members}
@@ -57,8 +60,8 @@ export function SettingsPage() {
             onInviteOpenChange={setInviteOpen}
             onInviteNew={() => openInvite(null)}
           />
-          <section className="flex flex-col gap-2">
-            <h2 className="text-destructive text-lg font-semibold">Farozon</h2>
+          <section className="flex flex-col gap-3 rounded-[20px] bg-card px-[18px] py-4">
+            <h2 className="text-base font-bold text-destructive">Farozon</h2>
             <Button
               type="button"
               variant="destructive"

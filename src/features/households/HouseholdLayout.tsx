@@ -3,10 +3,7 @@ import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/apiError'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { useHousehold } from './api/useHouseholds'
-import { HouseholdSwitcher } from './components/HouseholdSwitcher'
-import { UserMenu } from './components/UserMenu'
-import { MobileNavDrawer } from './navigation/MobileNavDrawer'
-import { SectionNav } from './navigation/SectionNav'
+import { BottomNav } from './navigation/BottomNav'
 import { CurrentHouseholdContext } from './CurrentHouseholdContext'
 import { setLastHouseholdId } from './lastHousehold'
 
@@ -34,22 +31,11 @@ export function HouseholdLayout() {
 
   return (
     <CurrentHouseholdContext.Provider value={household}>
-      <div className="min-h-screen lg:flex">
-        <header className="flex items-center justify-between border-b px-2 py-2 lg:hidden">
-          <div className="flex items-center gap-1">
-            <MobileNavDrawer householdId={household.id} />
-            <HouseholdSwitcher />
-          </div>
-          <UserMenu />
-        </header>
-        <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r p-4 lg:flex">
-          <HouseholdSwitcher />
-          <SectionNav householdId={household.id} />
-          <UserMenu />
-        </aside>
-        <main className="flex-1 p-4">
+      <div className="mx-auto min-h-dvh max-w-md pb-(--bottom-nav-h)">
+        <main className="px-5 pt-7 pb-6">
           <Outlet />
         </main>
+        <BottomNav householdId={household.id} />
       </div>
     </CurrentHouseholdContext.Provider>
   )

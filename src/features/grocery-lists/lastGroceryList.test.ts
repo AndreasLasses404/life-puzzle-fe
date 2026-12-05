@@ -2,8 +2,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearLastGroceryListId,
   getLastGroceryListId,
+  pickDefaultList,
   setLastGroceryListId,
 } from './lastGroceryList'
+
+describe('pickDefaultList', () => {
+  const lists = [{ id: 'a' }, { id: 'b' }]
+
+  it('picks the last used list', () => {
+    expect(pickDefaultList(lists, 'b')).toEqual({ id: 'b' })
+  })
+
+  it('falls back to the newest when the last used one is gone', () => {
+    expect(pickDefaultList(lists, 'gone')).toEqual({ id: 'a' })
+    expect(pickDefaultList(lists, null)).toEqual({ id: 'a' })
+  })
+
+  it('is undefined without lists', () => {
+    expect(pickDefaultList([], 'a')).toBeUndefined()
+  })
+})
 
 describe('lastGroceryList', () => {
   beforeEach(() => localStorage.clear())

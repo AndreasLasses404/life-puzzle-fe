@@ -1,24 +1,33 @@
 import type { SettlementResponse } from '@/shared/api/types'
 import { formatSek } from '@/shared/domain/money'
 import { nameOf } from '@/features/members/memberNames'
+import { SettlementSummaryCard } from './SettlementSummaryCard'
 
 interface Props {
   settlement: SettlementResponse
   memberNames: Map<string, string>
+  /** Lower-case month name, e.g. "december". */
+  monthName: string
 }
 
 function Row({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex justify-between text-sm">
       <dt>{label}</dt>
-      <dd className="tabular-nums">{formatSek(value)}</dd>
+      <dd className="font-semibold tabular-nums">{formatSek(value)}</dd>
     </div>
   )
 }
 
-export function SettlementView({ settlement, memberNames }: Props) {
+/** The month's settlement: the summary card, then each member's figures. */
+export function SettlementView({ settlement, memberNames, monthName }: Props) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
+      <SettlementSummaryCard
+        settlement={settlement}
+        memberNames={memberNames}
+        monthName={monthName}
+      />
       {settlement.members.map((m) => {
         const name = nameOf(memberNames, m.memberId, m.name)
         return (
@@ -26,10 +35,10 @@ export function SettlementView({ settlement, memberNames }: Props) {
             key={m.memberId}
             role="group"
             aria-label={name}
-            className="flex flex-col gap-1 rounded-md border p-3"
+            className="flex flex-col gap-2 rounded-[20px] bg-card px-[18px] py-4"
           >
-            <h3 className="font-medium">{name}</h3>
-            <dl className="flex flex-col gap-1">
+            <h3 className="font-bold">{name}</h3>
+            <dl className="flex flex-col gap-1.5">
               <Row label="Inkomster" value={m.totalIncome} />
               <Row label="Utgifter" value={m.totalExpenses} />
               <Row label="Till matkontot" value={m.foodAccountTransfer} />
@@ -39,25 +48,6 @@ export function SettlementView({ settlement, memberNames }: Props) {
           </section>
         )
       })}
-      <section className="flex flex-col gap-1">
-        <h3 className="font-medium">Överföringar</h3>
-        {settlement.transfers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Alla är jämnt</p>
-        ) : (
-          <ul className="flex flex-col gap-1 text-sm">
-            {settlement.transfers.map((t) => (
-              <li key={`${t.fromMemberId}-${t.toMemberId}`} className="flex justify-between">
-                <span>{`${nameOf(memberNames, t.fromMemberId)} → ${nameOf(memberNames, t.toMemberId)}`}</span>
-                <span className="tabular-nums">{formatSek(t.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <div className="flex justify-between text-sm">
-        <span>Matandel per person</span>
-        <span className="tabular-nums">{formatSek(settlement.foodSharePerMember)}</span>
-      </div>
     </div>
   )
 }

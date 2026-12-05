@@ -76,7 +76,26 @@ describe('MonthPage', () => {
     )
     expect(within(settlement).getByRole('group', { name: 'Anna' })).toBeInTheDocument()
     expect(within(settlement).getByText('Anna → Erik')).toBeInTheDocument()
-    expect(within(settlement).getByText('Matandel per person')).toBeInTheDocument()
+    expect(within(settlement).getByText('Till matkontot per person')).toBeInTheDocument()
+  })
+
+  it('shows the settlement summary on the Avräkning tab', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Avräkning' }))
+    const settlement = screen.getByRole('tabpanel', { name: 'Avräkning' })
+    expect(
+      within(settlement).getByRole('region', { name: 'Alla behåller i december' }),
+    ).toBeInTheDocument()
+  })
+
+  it('has one layout only: no desktop columns', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    expect(screen.queryByRole('region', { name: 'Utgifter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Lägg till' })).toBeNull()
   })
 
   it('transfer strip shows the transfer; clicking it selects Avräkning', async () => {
@@ -88,12 +107,14 @@ describe('MonthPage', () => {
     expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('pins the transfer strip to the bottom edge on phone', async () => {
+  it('pins the transfer strip just above the bottom bar', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     renderMonth()
     const strip = await screen.findByRole('button', { name: /Anna → Erik/ })
     const pinned = strip.closest('.fixed')
-    expect(pinned).toHaveClass('bottom-0')
+    expect(pinned).toHaveClass('bottom-(--bottom-nav-h)')
+    // The bar's raised centre button sticks up 20px; the strip must end above it.
+    expect(strip.parentElement).toHaveClass('pb-6')
     expect(pinned).not.toHaveClass('top-0')
   })
 
@@ -129,10 +150,12 @@ describe('MonthPage', () => {
       route: `/hushall/${household.id}/manad/2026-12`,
     })
     expect(await screen.findByRole('heading', { name: 'december 2026' })).toBeInTheDocument()
-    const nav = screen.getByRole('navigation', { hidden: true, name: 'Hushåll' })
-    const current = await within(nav).findByRole('link', { name: 'December 2026', hidden: true })
-    expect(current).toHaveAttribute('href', `/hushall/${household.id}/ekonomi/manad/2026-12`)
-    expect(current).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(screen.getByRole('button', { name: 'Funktioner' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Funktioner' })
+    expect(within(sheet).getByRole('link', { name: /Ekonomi/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 
   it('invalid param /manad/abc redirects to the current month', async () => {
