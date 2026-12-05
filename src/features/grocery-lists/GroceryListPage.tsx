@@ -14,6 +14,7 @@ import { AddItemForm } from './components/AddItemForm'
 import { GroceryItemRow } from './components/GroceryItemRow'
 import { GroceryItemSheet } from './components/GroceryItemSheet'
 import { GroceryListMenu } from './components/GroceryListMenu'
+import { GroceryListSwitcher } from './components/GroceryListSwitcher'
 import { Button } from '@/shared/ui/button'
 import { groceryListKeys } from './api/groceryListKeys'
 import { partitionItems, removeList } from './domain/groceryCache'
@@ -68,9 +69,9 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
     update.mutate({ itemId: item.id, name: item.name, quantity: item.quantity ?? null, isChecked })
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{list.name}</h1>
+        <GroceryListSwitcher householdId={householdId} current={list} />
         <GroceryListMenu householdId={householdId} list={list} />
       </div>
       {status === 'reconnecting' || status === 'offline' ? (

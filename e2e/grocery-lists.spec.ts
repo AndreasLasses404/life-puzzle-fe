@@ -6,20 +6,13 @@ test.beforeEach(async ({ page }) => {
   await mockApi(page)
 })
 
-test('create a list, add, tick and clear items', async ({ page, isMobile }) => {
+test('create a list, add, tick and clear items', async ({ page }) => {
   await page.goto(`/hushall/${household.id}/ekonomi/manad/2026-12`)
-  if (isMobile) {
-    await page.getByRole('button', { name: 'Öppna meny' }).click()
-    await page
-      .getByRole('dialog', { name: 'Meny' })
-      .getByRole('link', { name: 'Inköpslista' })
-      .click()
-  } else {
-    await page
-      .getByRole('navigation', { name: 'Hushåll' })
-      .getByRole('link', { name: 'Inköpslista' })
-      .click()
-  }
+  await page.getByRole('button', { name: 'Funktioner' }).click()
+  await page
+    .getByRole('dialog', { name: 'Funktioner' })
+    .getByRole('link', { name: /Inköpslista/ })
+    .click()
 
   await expect(page.getByRole('heading', { name: 'Inga inköpslistor än' })).toBeVisible()
   await page.getByRole('link', { name: 'Skapa lista' }).click()

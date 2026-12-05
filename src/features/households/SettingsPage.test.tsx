@@ -65,7 +65,12 @@ describe('SettingsPage', () => {
     expect(within(rows[2]!).getByText('Liv')).toBeInTheDocument()
     expect(within(rows[2]!).getByText('ej inloggad')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Medlemmar' })).toBeInTheDocument()
-    expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull()
+    // Only the account card (sign out) has buttons for a member; no management actions.
+    const account = screen.getByRole('region', { name: 'Konto' })
+    const actions = within(screen.getByRole('main'))
+      .queryAllByRole('button')
+      .filter((b) => !account.contains(b))
+    expect(actions).toEqual([])
     expect(screen.queryByRole('heading', { name: 'Väntande inbjudningar' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Farozon' })).toBeNull()
     expect(invitationRequests).toBe(0)

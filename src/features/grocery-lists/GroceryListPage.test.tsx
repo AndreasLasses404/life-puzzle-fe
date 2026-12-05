@@ -218,7 +218,7 @@ describe('GroceryListPage', () => {
       await waitFor(() => expect(ica(store)?.items.map((i) => i.name)).toEqual(['Mjölk']))
     })
 
-    it('renames the list (nav and heading update)', async () => {
+    it('renames the list (heading and switcher update)', async () => {
       renderList()
       await userEvent.click(await screen.findByRole('button', { name: 'Fler val för listan' }))
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Byt namn' }))
@@ -229,8 +229,8 @@ describe('GroceryListPage', () => {
       await userEvent.type(name, 'Willys')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'Willys' })).toBeInTheDocument()
-      const nav = screen.getByRole('navigation', { hidden: true, name: 'Hushåll' })
-      expect(within(nav).getByRole('link', { name: 'Willys', hidden: true })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Byt lista, nu Willys' }))
+      expect(await screen.findByRole('menuitem', { name: 'Willys' })).toBeInTheDocument()
     })
 
     it('deletes the list after confirming and lands on the section', async () => {

@@ -4,6 +4,7 @@ import { useMembers } from '@/features/members/api/useMembers'
 import { MembersSection } from '@/features/members/components/MembersSection'
 import { Button } from '@/shared/ui/button'
 import { useRenameHousehold } from './api/useHouseholdMutations'
+import { AccountCard } from './components/AccountCard'
 import { DeleteHouseholdDialog } from './components/DeleteHouseholdDialog'
 import { NameSheet } from './components/NameSheet'
 import { useCurrentHousehold } from './CurrentHouseholdContext'
@@ -24,7 +25,8 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
+      <AccountCard />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{household.name}</h1>
         {isOwner && (

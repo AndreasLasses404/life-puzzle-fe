@@ -147,7 +147,7 @@ function MonthContent({
             {settlement}
           </TabsContent>
         </div>
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-(--bottom-nav-h) mx-auto flex max-w-md flex-col items-end gap-3">
           <Button
             type="button"
             size="icon"
