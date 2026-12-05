@@ -46,6 +46,17 @@ describe('SettingsPage', () => {
     mockInvitations([invitation])
   })
 
+  it('has the page heading and the account card first', async () => {
+    renderSettings()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Inställningar' }),
+    ).toBeInTheDocument()
+    const signOut = screen.getByRole('button', { name: 'Logga ut' })
+    const rename = await screen.findByRole('button', { name: 'Byt namn på hushållet' })
+    expect(signOut.compareDocumentPosition(rename) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: household.name })).toBeInTheDocument()
+  })
+
   it('member sees members with role and sign-in status but no action buttons and no invitations section, and no invitations request is made', async () => {
     let invitationRequests = 0
     server.use(
