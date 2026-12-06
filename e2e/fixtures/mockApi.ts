@@ -71,6 +71,10 @@ export async function mockApi(target: Page) {
           ...body,
           id: crypto.randomUUID(),
           householdId: household.id,
+          // The backend starts every new month as New.
+          status: 'New',
+          settledAtUtc: null,
+          copiedFromMonthId: null,
           incomes: [],
           expenses: [],
           settlement: { ...monthDec2026.settlement, transfers: [] },
