@@ -11,6 +11,7 @@ function month(year: number, m: number): MonthResponse {
     month: m,
     foodBudget: 0,
     participantIds: [],
+    status: 'Open',
     createdAtUtc: '2026-01-01T00:00:00Z',
     updatedAtUtc: null,
   }

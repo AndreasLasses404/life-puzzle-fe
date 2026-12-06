@@ -34,6 +34,8 @@ export const household = {
   id: ids.household,
   name: 'Hemma',
   role: 'Owner',
+  memberId: ids.erik,
+  currency: 'SEK',
   createdAtUtc,
   updatedAtUtc: null,
 } satisfies HouseholdResponse
@@ -44,6 +46,7 @@ export const ownerMember = {
   name: 'Erik',
   role: 'Owner',
   isLinked: true,
+  kind: 'Adult',
   createdAtUtc,
   updatedAtUtc: null,
 } satisfies MemberResponse
@@ -54,6 +57,7 @@ export const partnerMember = {
   name: 'Anna',
   role: 'Member',
   isLinked: true,
+  kind: 'Adult',
   createdAtUtc,
   updatedAtUtc: null,
 } satisfies MemberResponse
@@ -83,6 +87,9 @@ export const monthDec2026 = {
   month: 12,
   foodBudget: 8000,
   participantIds: [ids.erik, ids.anna],
+  status: 'Open',
+  settledAtUtc: null,
+  copiedFromMonthId: null,
   incomes: [
     entry(ids.salaryErik, ids.erik, 'Lön', 42000, '2026-12-01T08:00:00Z'),
     entry(ids.salaryAnna, ids.anna, 'Lön', 35000, '2026-12-01T09:00:00Z'),

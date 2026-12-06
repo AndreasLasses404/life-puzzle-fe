@@ -14,6 +14,7 @@ const liv = {
   name: 'Liv',
   role: 'Member',
   isLinked: false,
+  kind: 'Adult',
   createdAtUtc: '2026-11-01T08:00:00Z',
   updatedAtUtc: null,
 }

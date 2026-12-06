@@ -100,6 +100,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/shopper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record which household member is out shopping for the list; a null memberId clears it. */
+        put: operations["SetGroceryListShopper"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/low-stock-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add every pantry item that is running low to the list, linked to the pantry. */
+        post: operations["ImportLowStockItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/put-aways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restock the pantry from the ticked items and remove them from the list. */
+        post: operations["PutAwayGroceryList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households": {
         parameters: {
             query?: never;
@@ -324,6 +375,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{householdId}/months/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateNextMonth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{householdId}/months/{monthId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetMonthStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{householdId}/pantry-items": {
         parameters: {
             query?: never;
@@ -372,6 +455,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{householdId}/schedule-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetScheduleEvents"];
+        put?: never;
+        post: operations["CreateScheduleEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{householdId}/schedule-events/{scheduleEventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetScheduleEventById"];
+        put: operations["UpdateScheduleEvent"];
+        post?: never;
+        delete: operations["DeleteScheduleEvent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -383,12 +498,18 @@ export interface components {
         CreateGroceryItemRequest: {
             name: string;
             quantity?: string | null;
+            category?: string | null;
+            /** Format: uuid */
+            pantryItemId?: string | null;
+            /** Format: double */
+            pantryQuantity?: number | null;
         };
         CreateGroceryListRequest: {
             name: string;
         };
         CreateHouseholdRequest: {
             name: string;
+            currency?: string | null;
         };
         CreateInvitationRequest: {
             /** Format: email */
@@ -398,6 +519,7 @@ export interface components {
         };
         CreateMemberRequest: {
             name: string;
+            kind?: string | null;
         };
         CreateMonthEntryRequest: {
             /** Format: uuid */
@@ -420,11 +542,26 @@ export interface components {
             /** Format: double */
             quantity: number;
             unit?: string | null;
-            location?: string | null;
+            storagePlace?: string | null;
+            /** Format: date */
+            frozenOn?: string | null;
             /** Format: date */
             bestBefore?: string | null;
             /** Format: double */
             lowStockThreshold?: number | null;
+        };
+        CreateScheduleEventRequest: {
+            title: string;
+            /** Format: uuid */
+            memberId?: string | null;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            isAllDay: boolean;
+            repeatDays?: string[] | null;
+            /** Format: date */
+            repeatUntil?: string | null;
         };
         GroceryItemResponse: {
             /** Format: uuid */
@@ -434,6 +571,11 @@ export interface components {
             name: string;
             quantity?: string | null;
             isChecked: boolean;
+            category?: string | null;
+            /** Format: uuid */
+            pantryItemId?: string | null;
+            /** Format: double */
+            pantryQuantity?: number | null;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -456,6 +598,8 @@ export interface components {
             /** Format: uuid */
             householdId: string;
             name: string;
+            /** Format: uuid */
+            shopperMemberId?: string | null;
             items: components["schemas"]["GroceryItemResponse"][];
             /** Format: date-time */
             createdAtUtc: string;
@@ -468,6 +612,8 @@ export interface components {
             /** Format: uuid */
             householdId: string;
             name: string;
+            /** Format: uuid */
+            shopperMemberId?: string | null;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -488,7 +634,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            currency: string;
             role: string;
+            /** Format: uuid */
+            memberId: string;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -540,6 +689,9 @@ export interface components {
             /** Format: int32 */
             readonly totalPages: number;
         };
+        LowStockImportResponse: {
+            addedItems: components["schemas"]["GroceryItemResponse"][];
+        };
         MemberResponse: {
             /** Format: uuid */
             id: string;
@@ -547,6 +699,7 @@ export interface components {
             householdId: string;
             name: string;
             role: string;
+            kind: string;
             isLinked: boolean;
             /** Format: date-time */
             createdAtUtc: string;
@@ -591,6 +744,11 @@ export interface components {
             /** Format: double */
             foodBudget: number;
             participantIds: string[];
+            status: string;
+            /** Format: date-time */
+            settledAtUtc?: string | null;
+            /** Format: uuid */
+            copiedFromMonthId?: string | null;
             incomes: components["schemas"]["MonthEntryResponse"][];
             expenses: components["schemas"]["MonthEntryResponse"][];
             settlement: components["schemas"]["SettlementResponse"];
@@ -637,6 +795,11 @@ export interface components {
             /** Format: double */
             foodBudget: number;
             participantIds: string[];
+            status: string;
+            /** Format: date-time */
+            settledAtUtc?: string | null;
+            /** Format: uuid */
+            copiedFromMonthId?: string | null;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -682,9 +845,14 @@ export interface components {
             /** Format: double */
             quantity: number;
             unit?: string | null;
-            location?: string | null;
+            storagePlace?: string | null;
+            /** Format: date */
+            frozenOn?: string | null;
             /** Format: date */
             bestBefore?: string | null;
+            /** Format: int32 */
+            daysUntilExpiry?: number | null;
+            isExpiringSoon: boolean;
             /** Format: double */
             lowStockThreshold?: number | null;
             isLowStock: boolean;
@@ -714,6 +882,64 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        PutAwayResponse: {
+            restockedPantryItems: components["schemas"]["PantryItemResponse"][];
+            removedGroceryItemIds: string[];
+        };
+        ScheduleEventResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            householdId: string;
+            title: string;
+            /** Format: uuid */
+            memberId?: string | null;
+            /** Format: uuid */
+            createdByMemberId?: string | null;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            isAllDay: boolean;
+            repeatDays: string[];
+            /** Format: date */
+            repeatUntil?: string | null;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc?: string | null;
+        };
+        ScheduleOccurrenceResponse: {
+            /** Format: uuid */
+            scheduleEventId: string;
+            title: string;
+            /** Format: uuid */
+            memberId?: string | null;
+            isAllDay: boolean;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            isRecurring: boolean;
+        };
+        ScheduleOccurrenceResponsePagedResponse: {
+            items: components["schemas"]["ScheduleOccurrenceResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+        };
+        SetGroceryListShopperRequest: {
+            /** Format: uuid */
+            memberId?: string | null;
+        };
+        SetMonthStatusRequest: {
+            status: string;
+        };
         SettlementResponse: {
             /** Format: double */
             foodSharePerMember: number;
@@ -732,15 +958,22 @@ export interface components {
             name: string;
             quantity?: string | null;
             isChecked: boolean;
+            category?: string | null;
+            /** Format: uuid */
+            pantryItemId?: string | null;
+            /** Format: double */
+            pantryQuantity?: number | null;
         };
         UpdateGroceryListRequest: {
             name: string;
         };
         UpdateHouseholdRequest: {
             name: string;
+            currency?: string | null;
         };
         UpdateMemberRequest: {
             name: string;
+            kind?: string | null;
         };
         UpdateMonthEntryRequest: {
             /** Format: uuid */
@@ -759,11 +992,26 @@ export interface components {
             /** Format: double */
             quantity: number;
             unit?: string | null;
-            location?: string | null;
+            storagePlace?: string | null;
+            /** Format: date */
+            frozenOn?: string | null;
             /** Format: date */
             bestBefore?: string | null;
             /** Format: double */
             lowStockThreshold?: number | null;
+        };
+        UpdateScheduleEventRequest: {
+            title: string;
+            /** Format: uuid */
+            memberId?: string | null;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            isAllDay: boolean;
+            repeatDays?: string[] | null;
+            /** Format: date */
+            repeatUntil?: string | null;
         };
     };
     responses: never;
@@ -843,8 +1091,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -922,8 +1188,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -953,8 +1237,26 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1348,6 +1650,133 @@ export interface operations {
             };
         };
     };
+    SetGroceryListShopper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGroceryListShopperRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportLowStockItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LowStockImportResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PutAwayGroceryList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PutAwayResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetHouseholds: {
         parameters: {
             query?: {
@@ -1604,8 +2033,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1683,8 +2130,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1714,8 +2179,26 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2452,6 +2935,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetMonthSettlement: {
@@ -2486,10 +2978,107 @@ export interface operations {
             };
         };
     };
+    CreateNextMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetMonthStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                monthId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMonthStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetPantryItems: {
         parameters: {
             query?: {
                 lowStock?: boolean;
+                expiringSoon?: boolean;
+                needsAttention?: boolean;
+                storagePlace?: string;
                 page?: number;
                 pageSize?: number;
             };
@@ -2735,6 +3324,203 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetScheduleEvents: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                memberId?: string[];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                householdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOccurrenceResponsePagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateScheduleEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScheduleEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEventResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetScheduleEventById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                scheduleEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEventResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateScheduleEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                scheduleEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScheduleEventRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEventResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteScheduleEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                scheduleEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
