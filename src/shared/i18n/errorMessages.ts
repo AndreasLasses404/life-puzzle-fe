@@ -21,6 +21,7 @@ export const errorMessagesByCode: Record<string, string> = {
   'Month.InvalidParticipants': 'Ogiltiga deltagare för månaden.',
   'Month.NotFound': 'Månaden hittades inte.',
   'Month.ParticipantHasEntries': 'Någon du tog bort har inkomster eller utgifter den här månaden.',
+  'Month.Settled': 'Månaden är avräknad och kan inte ändras. Öppna den igen för att ändra.',
   'Income.NotFound': 'Inkomsten hittades inte.',
   'Expense.NotFound': 'Utgiften hittades inte.',
   'GroceryList.NotFound': 'Listan hittades inte.',

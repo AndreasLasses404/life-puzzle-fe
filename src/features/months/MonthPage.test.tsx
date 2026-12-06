@@ -1,9 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { getDefaultNormalizer, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
 import { formatSek } from '@/shared/domain/money'
-import { household, monthDec2026 } from '@/test/msw/fixtures'
+import { household, monthDec2026, monthDec2026Settled } from '@/test/msw/fixtures'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
@@ -88,6 +88,54 @@ describe('MonthPage', () => {
     expect(
       within(settlement).getByRole('region', { name: 'Alla behåller i december' }),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['New', 'Ny'],
+    ['Open', 'Öppen'],
+  ])('shows the %s status as "%s"', async (status, label) => {
+    mockHouseholdData({ months: [{ ...monthDec2026, status }] })
+    renderMonth()
+    expect(await screen.findByText(label)).toBeInTheDocument()
+  })
+
+  describe('on a settled month', () => {
+    beforeEach(() => mockHouseholdData({ months: [monthDec2026Settled] }))
+
+    it('shows "Avräknad <date>"', async () => {
+      renderMonth()
+      expect(await screen.findByText('Avräknad 5 december')).toBeInTheDocument()
+    })
+
+    it('hides the edit controls', async () => {
+      renderMonth()
+      const panel = await screen.findByRole('tabpanel', { name: 'Utgifter' })
+      expect(screen.queryByRole('button', { name: 'Lägg till' })).not.toBeInTheDocument()
+      expect(within(panel).queryAllByRole('button')).toHaveLength(0)
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(3)
+      await userEvent.click(screen.getByRole('tab', { name: 'Inkomster' }))
+      const incomes = screen.getByRole('tabpanel', { name: 'Inkomster' })
+      expect(within(incomes).queryAllByRole('button')).toHaveLength(0)
+      expect(within(incomes).getAllByRole('listitem')).toHaveLength(2)
+    })
+
+    it('renders the food budget line as plain text', async () => {
+      renderMonth()
+      const text = `Matbudget ${formatSek(8000)} · ${formatSek(4000)} per person`
+      const keepSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
+      expect(await screen.findByText(text, keepSpaces)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: text })).not.toBeInTheDocument()
+    })
+
+    it('keeps the Avräkning tab and the transfer strip working', async () => {
+      renderMonth()
+      await userEvent.click(await screen.findByRole('button', { name: /Anna → Erik/ }))
+      expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      expect(screen.getByRole('group', { name: 'Erik' })).toBeInTheDocument()
+    })
   })
 
   it('has one layout only: no desktop columns', async () => {

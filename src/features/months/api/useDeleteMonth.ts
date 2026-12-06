@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { unwrap } from '@/shared/api/apiError'
 import { useApi } from '@/shared/api/useApi'
+import { invalidateMonthsOn404 } from './invalidateMonthsOn404'
 import { monthKeys } from './monthKeys'
 
 export function useDeleteMonth(householdId: string) {
@@ -20,5 +21,6 @@ export function useDeleteMonth(householdId: string) {
       void queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) })
       toast.success('Månaden togs bort')
     },
+    onError: (error: unknown) => invalidateMonthsOn404(queryClient, householdId, error),
   })
 }

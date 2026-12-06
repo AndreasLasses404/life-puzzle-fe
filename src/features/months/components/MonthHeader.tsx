@@ -7,6 +7,8 @@ import { paths } from '@/shared/routes/paths'
 interface Props {
   householdId: string
   ym: YearMonth
+  /** The month's status text, e.g. "Öppen" or "Avräknad 5 december". */
+  statusLabel?: string
   children?: ReactNode
   actions?: ReactNode
 }
@@ -14,7 +16,7 @@ interface Props {
 const arrow = 'flex size-11 items-center justify-center rounded-xl hover:bg-accent'
 
 /** Month stepper card: ‹ month ›, the month's menu beside it, and the food budget line under it. */
-export function MonthHeader({ householdId, ym, children, actions }: Props) {
+export function MonthHeader({ householdId, ym, statusLabel, children, actions }: Props) {
   const href = (target: YearMonth) => paths.economyMonth(householdId, target)
   return (
     <div className="flex flex-col gap-2">
@@ -30,6 +32,7 @@ export function MonthHeader({ householdId, ym, children, actions }: Props) {
         </div>
         {actions}
       </div>
+      {statusLabel && <p className="text-center text-xs text-muted-foreground">{statusLabel}</p>}
       <div className="flex justify-center">{children}</div>
     </div>
   )

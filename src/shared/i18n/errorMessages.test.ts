@@ -17,6 +17,12 @@ describe('errorMessage', () => {
     ).toBe('Du har inte blivit inbjuden till något hushåll än.')
   })
 
+  it('returns Swedish text for Month.Settled', () => {
+    expect(errorMessage(new ApiError({ status: 409, errorCode: 'Month.Settled' }))).toBe(
+      'Månaden är avräknad och kan inte ändras. Öppna den igen för att ändra.',
+    )
+  })
+
   it('uses status fallbacks for unknown codes', () => {
     expect(errorMessage(new ApiError({ status: 404, errorCode: 'X.Y' }))).toBe('Hittades inte.')
     expect(errorMessage(new ApiError({ status: 403 }))).toBe('Du har inte behörighet.')

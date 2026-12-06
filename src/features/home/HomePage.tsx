@@ -3,6 +3,7 @@ import { useCurrentHousehold } from '@/features/households/CurrentHouseholdConte
 import { useMembers } from '@/features/members/api/useMembers'
 import { memberNameMap } from '@/features/members/memberNames'
 import { useMonthByYearMonth } from '@/features/months/api/useMonthByYearMonth'
+import { formatMonthStatus } from '@/features/months/domain/monthStatus'
 import { SettlementSummaryCard } from '@/features/settlement/components/SettlementSummaryCard'
 import { currentYearMonth, monthName } from '@/shared/domain/yearMonth'
 import { paths } from '@/shared/routes/paths'
@@ -41,6 +42,7 @@ export function HomePage() {
           memberNames={memberNameMap(members.data ?? [])}
           monthName={thisMonth}
           to={monthPath}
+          statusLabel={formatMonthStatus(month.status, month.settledAtUtc, ym)}
         />
       )}
       <div className="grid grid-cols-2 gap-2.5">
