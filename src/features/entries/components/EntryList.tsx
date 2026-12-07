@@ -7,9 +7,11 @@ interface Props {
   memberNames: Map<string, string>
   emptyText: string
   onSelect?: (entry: MonthEntryResponse) => void
+  /** Rows failing the predicate render as plain, non-interactive rows. Defaults to all selectable. */
+  canSelect?: (entry: MonthEntryResponse) => boolean
 }
 
-export function EntryList({ entries, memberNames, emptyText, onSelect }: Props) {
+export function EntryList({ entries, memberNames, emptyText, onSelect, canSelect }: Props) {
   if (entries.length === 0)
     return (
       <p className="rounded-[20px] bg-card px-[18px] py-4 text-muted-foreground">{emptyText}</p>
@@ -29,7 +31,7 @@ export function EntryList({ entries, memberNames, emptyText, onSelect }: Props) 
         )
         return (
           <li key={entry.id}>
-            {onSelect ? (
+            {onSelect && (canSelect?.(entry) ?? true) ? (
               <button
                 type="button"
                 onClick={() => onSelect(entry)}

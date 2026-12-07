@@ -4,6 +4,7 @@ const GENERIC = 'Något gick fel. Försök igen.'
 
 export const errorMessagesByCode: Record<string, string> = {
   'Entry.MemberNotParticipant': 'Medlemmen deltar inte i den här månaden.',
+  'Entry.NotYourEntry': 'Du kan bara ändra dina egna poster och poster för medlemmar utan konto.',
   'Household.CreationNotAllowed': 'Du har inte blivit inbjuden till något hushåll än.',
   'Household.NotFound': 'Hushållet hittades inte.',
   'Household.OwnerRequired': 'Bara hushållets ägare kan göra det här.',
