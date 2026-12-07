@@ -22,6 +22,7 @@ export const errorMessagesByCode: Record<string, string> = {
   'Month.NotFound': 'Månaden hittades inte.',
   'Month.NoPreviousMonth': 'Det finns ingen tidigare månad att kopiera från.',
   'Month.ParticipantHasEntries': 'Någon du tog bort har inkomster eller utgifter den här månaden.',
+  'Month.Settled': 'Månaden är avräknad och kan inte ändras. Öppna den igen för att ändra.',
   'Income.NotFound': 'Inkomsten hittades inte.',
   'Expense.NotFound': 'Utgiften hittades inte.',
   'GroceryList.NotFound': 'Listan hittades inte.',

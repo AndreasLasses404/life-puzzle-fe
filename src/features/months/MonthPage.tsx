@@ -26,6 +26,7 @@ import { FoodBudgetSheet } from './components/FoodBudgetSheet'
 import { MissingMonth } from './components/MissingMonth'
 import { MonthHeader } from './components/MonthHeader'
 import { MonthMenu } from './components/MonthMenu'
+import { formatMonthStatus, isSettled } from './domain/monthStatus'
 
 type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
 
@@ -58,13 +59,14 @@ function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) 
       <MonthHeader
         householdId={householdId}
         ym={ym}
+        statusLabel={month && formatMonthStatus(month.status, month.settledAtUtc, ym)}
         actions={month && <MonthMenu householdId={householdId} month={month} />}
       >
         {month && (
           <FoodBudgetLine
             foodBudget={month.foodBudget}
             perPerson={month.settlement.foodSharePerMember}
-            onClick={() => setEditingFoodBudget(true)}
+            onClick={isSettled(month.status) ? undefined : () => setEditingFoodBudget(true)}
           />
         )}
       </MonthHeader>
@@ -106,6 +108,7 @@ function MonthContent({
   memberNames: Map<string, string>
   month: MonthDetailResponse
 }) {
+  const editable = !isSettled(month.status)
   const [tab, setTab] = useState<TabValue>('utgifter')
   const [sheet, setSheet] = useState<{ initial: EntrySheetInitial; open: boolean } | null>(null)
   const openSheet = (initial: EntrySheetInitial) => setSheet({ initial, open: true })
@@ -115,7 +118,7 @@ function MonthContent({
       entries={month.expenses}
       memberNames={memberNames}
       emptyText="Inga utgifter än"
-      onSelect={(entry) => openSheet({ kind: 'expense', entry })}
+      onSelect={editable ? (entry) => openSheet({ kind: 'expense', entry }) : undefined}
     />
   )
   const incomes = (
@@ -123,7 +126,7 @@ function MonthContent({
       entries={month.incomes}
       memberNames={memberNames}
       emptyText="Inga inkomster än"
-      onSelect={(entry) => openSheet({ kind: 'income', entry })}
+      onSelect={editable ? (entry) => openSheet({ kind: 'income', entry }) : undefined}
     />
   )
   const settlement = (
@@ -155,15 +158,17 @@ function MonthContent({
           </TabsContent>
         </div>
         <div className="pointer-events-none fixed inset-x-0 bottom-(--bottom-nav-h) mx-auto flex max-w-md flex-col items-end gap-3">
-          <Button
-            type="button"
-            size="icon"
-            aria-label="Lägg till"
-            onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
-            className="pointer-events-auto mr-4 size-14 rounded-full text-2xl shadow-lg"
-          >
-            +
-          </Button>
+          {editable && (
+            <Button
+              type="button"
+              size="icon"
+              aria-label="Lägg till"
+              onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
+              className="pointer-events-auto mr-4 size-14 rounded-full text-2xl shadow-lg"
+            >
+              +
+            </Button>
+          )}
           <div className="pointer-events-auto w-full px-5 pb-6">
             <TransferStrip
               transfers={month.settlement.transfers}
