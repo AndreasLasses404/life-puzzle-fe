@@ -168,3 +168,10 @@ export const groceryListIcaDetail = {
   ...groceryListIca,
   items: [groceryItemMilk, groceryItemBread],
 } satisfies GroceryListDetailResponse
+
+/** December 2026, settled at midday on 5 December (not near midnight, so the date is time-zone proof). */
+export const monthDec2026Settled = {
+  ...monthDec2026,
+  status: 'Settled',
+  settledAtUtc: '2026-12-05T12:00:00Z',
+} satisfies MonthDetailResponse

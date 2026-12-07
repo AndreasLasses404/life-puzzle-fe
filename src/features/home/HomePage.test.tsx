@@ -14,6 +14,7 @@ import {
   groceryListSystemet,
   household,
   monthDec2026,
+  monthDec2026Settled,
 } from '@/test/msw/fixtures'
 import { mockGroceryData } from '@/test/msw/groceryHandlers'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
@@ -63,6 +64,14 @@ describe('HomePage', () => {
     const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
     expect(card).toHaveAttribute('href', paths.economyMonth(household.id, '2026-12'))
     expect(within(card).getByText(formatSek(27430), keepSpaces)).toBeInTheDocument()
+  })
+
+  it('shows the month status on the summary card', async () => {
+    mockHouseholdData({ months: [monthDec2026Settled] })
+    mockGroceryData([])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(within(card).getByText('Avräknad 5 december')).toBeInTheDocument()
   })
 
   it('names the transfer from the settlement when members fail to load', async () => {

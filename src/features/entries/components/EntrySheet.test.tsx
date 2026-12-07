@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
-import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
+import {
+  API_BASE_URL,
+  household,
+  ids,
+  monthDec2026,
+  ownerMember,
+  partnerMember,
+} from '@/test/msw/fixtures'
 import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -83,6 +90,12 @@ describe('EntrySheet', () => {
     mockHouseholdData({
       months: [{ ...monthDec2026, participantIds: [ids.anna] }],
     })
+    // Unlinked, so the owner may write for Anna and the add button shows.
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/members`, () =>
+        HttpResponse.json(page([ownerMember, { ...partnerMember, isLinked: false }])),
+      ),
+    )
     const dialog = await openAddSheet()
     expect(within(dialog).getByRole('radio', { name: 'Anna' })).not.toBeChecked()
     expect(within(dialog).queryByRole('radio', { checked: true, name: /Erik|Anna/ })).toBeNull()
@@ -148,7 +161,7 @@ describe('EntrySheet', () => {
     )
     const dialog = await openAddSheet()
     expect(within(dialog).getByRole('radio', { name: 'Anna' })).toBeChecked()
-    expect(within(dialog).getByRole('radio', { name: 'Erik' })).not.toBeChecked()
+    expect(within(dialog).queryByRole('radio', { name: 'Erik' })).toBeNull()
   })
 
   it('Ta bort asks for confirmation, then DELETEs and closes', async () => {
@@ -182,6 +195,131 @@ describe('EntrySheet', () => {
     expect(await screen.findByText('Hittades inte.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(listCalls.mock.calls.length).toBeGreaterThan(before))
+  })
+
+  describe('write access', () => {
+    const base = `${API_BASE_URL}/api/households/${household.id}`
+    const liv = {
+      id: ids.liv,
+      householdId: household.id,
+      name: 'Liv',
+      role: 'Member',
+      isLinked: false,
+      kind: 'Adult',
+      createdAtUtc: '2026-11-01T08:00:00Z',
+      updatedAtUtc: null,
+    }
+    const livEntry = (id: string, description: string) => ({
+      id,
+      monthId: ids.monthDec2026,
+      memberId: ids.liv,
+      description,
+      amount: 300,
+      createdAtUtc: '2026-12-01T13:00:00Z',
+      updatedAtUtc: null,
+    })
+    const monthWithLiv = {
+      ...monthDec2026,
+      participantIds: [ids.erik, ids.anna, ids.liv],
+      incomes: [
+        ...monthDec2026.incomes,
+        livEntry('44444444-4444-4444-8444-444444444443', 'Bidrag'),
+      ],
+      expenses: [
+        ...monthDec2026.expenses,
+        livEntry('55555555-5555-4555-8555-555555555554', 'Present'),
+      ],
+    }
+
+    function mockMembersWithLiv() {
+      server.use(
+        http.get(`${base}/members`, () =>
+          HttpResponse.json(page([ownerMember, partnerMember, liv])),
+        ),
+      )
+    }
+
+    it('as the owner, linked Anna rows are plain rows and Erik rows are buttons', async () => {
+      await openMonth()
+      const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
+      expect(within(panel).getByRole('button', { name: /Hyra/ })).toBeInTheDocument()
+      expect(within(panel).queryByRole('button', { name: /El/ })).toBeNull()
+      const row = within(panel).getByText('El')
+      expect(within(panel).getAllByText('Anna').length).toBeGreaterThan(0)
+      await userEvent.click(row)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('as the owner, unlinked Liv rows are clickable and Liv is in the picker without Anna', async () => {
+      mockHouseholdData({ months: [monthWithLiv] })
+      mockMembersWithLiv()
+      await openMonth()
+      const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
+      expect(within(panel).queryByRole('button', { name: /El/ })).toBeNull()
+      await userEvent.click(within(panel).getByRole('button', { name: /Present/ }))
+      const edit = await screen.findByRole('dialog', { name: 'Ändra utgift' })
+      expect(within(edit).getByRole('radio', { name: 'Liv' })).toBeChecked()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+      await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Ny utgift' })
+      const picker = within(dialog).getByRole('radiogroup', { name: 'Vem' })
+      expect(within(picker).getByRole('radio', { name: 'Erik' })).toBeInTheDocument()
+      expect(within(picker).getByRole('radio', { name: 'Liv' })).toBeInTheDocument()
+      expect(within(picker).queryByRole('radio', { name: 'Anna' })).toBeNull()
+    })
+
+    it('as a plain member, only Anna is in the picker and other rows are not clickable', async () => {
+      mockHouseholdData({ months: [monthWithLiv] })
+      mockMembersWithLiv()
+      server.use(
+        http.get(`${base}`, () =>
+          HttpResponse.json({ ...household, role: 'Member', memberId: ids.anna }),
+        ),
+      )
+      await openMonth()
+      const expenses = screen.getByRole('tabpanel', { name: 'Utgifter' })
+      expect(within(expenses).queryByRole('button', { name: /Hyra/ })).toBeNull()
+      expect(within(expenses).queryByRole('button', { name: /Present/ })).toBeNull()
+      await userEvent.click(within(expenses).getByText('Hyra'))
+      await userEvent.click(within(expenses).getByText('Present'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await userEvent.click(within(expenses).getByRole('button', { name: /El/ }))
+      const edit = await screen.findByRole('dialog', { name: 'Ändra utgift' })
+      expect(within(edit).getByRole('radio', { name: 'Anna' })).toBeChecked()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+      await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Ny utgift' })
+      const picker = within(dialog).getByRole('radiogroup', { name: 'Vem' })
+      expect(within(picker).getAllByRole('radio')).toHaveLength(1)
+      expect(within(picker).getByRole('radio', { name: 'Anna' })).toBeChecked()
+    })
+
+    it('hides the add button when the caller may write for no participant', async () => {
+      mockHouseholdData({ months: [{ ...monthDec2026, participantIds: [ids.erik] }] })
+      server.use(
+        http.get(`${base}`, () =>
+          HttpResponse.json({ ...household, role: 'Member', memberId: ids.anna }),
+        ),
+      )
+      await openMonth()
+      expect(screen.queryByRole('button', { name: 'Lägg till' })).toBeNull()
+    })
+
+    it('a 403 Entry.NotYourEntry on create shows its Swedish message inline and stays open', async () => {
+      captureRequest('post', 'expenses', 403, { status: 403, errorCode: 'Entry.NotYourEntry' })
+      const dialog = await openAddSheet()
+      await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
+      await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Du kan bara ändra dina egna poster och poster för medlemmar utan konto.',
+      )
+      expect(screen.getByRole('dialog', { name: 'Ny utgift' })).toBeInTheDocument()
+    })
   })
 
   it('a 400 Entry.MemberNotParticipant shows its Swedish message inline and stays open', async () => {

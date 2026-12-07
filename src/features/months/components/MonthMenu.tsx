@@ -19,15 +19,20 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 import { useDeleteMonth } from '../api/useDeleteMonth'
+import { useSetMonthStatus } from '../api/useSetMonthStatus'
+import { isSettled, MonthStatus } from '../domain/monthStatus'
 
 interface Props {
   householdId: string
-  month: Pick<MonthDetailResponse, 'id' | 'year' | 'month'>
+  month: Pick<MonthDetailResponse, 'id' | 'year' | 'month' | 'status'>
 }
 
 export function MonthMenu({ householdId, month }: Props) {
   const [confirming, setConfirming] = useState(false)
+  const [settling, setSettling] = useState(false)
   const deleteMonth = useDeleteMonth(householdId)
+  const setStatus = useSetMonthStatus(householdId, month.id)
+  const settled = isSettled(month.status)
   return (
     <>
       <DropdownMenu>
@@ -37,11 +42,38 @@ export function MonthMenu({ householdId, month }: Props) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-            Ta bort månad
-          </DropdownMenuItem>
+          {settled ? (
+            <DropdownMenuItem onSelect={() => setStatus.mutate(MonthStatus.Open)}>
+              Öppna igen
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem onSelect={() => setSettling(true)}>
+                Markera som avräknad
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+                Ta bort månad
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <AlertDialog open={settling} onOpenChange={setSettling}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Markera som avräknad?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`${formatYearMonth(month)} låses och kan inte ändras förrän du öppnar den igen.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Avbryt</AlertDialogCancel>
+            <AlertDialogAction onClick={() => setStatus.mutate(MonthStatus.Settled)}>
+              Markera som avräknad
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>

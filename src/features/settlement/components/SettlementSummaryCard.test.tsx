@@ -81,6 +81,22 @@ describe('SettlementSummaryCard', () => {
     expect(screen.getByText('Mira → Alex')).toBeInTheDocument()
   })
 
+  it('shows the status pill only when given a statusLabel', () => {
+    const { rerender } = renderWithProviders(
+      <SettlementSummaryCard settlement={settlement} memberNames={names} monthName="december" />,
+    )
+    expect(screen.queryByText('Öppen')).not.toBeInTheDocument()
+    rerender(
+      <SettlementSummaryCard
+        settlement={settlement}
+        memberNames={names}
+        monthName="december"
+        statusLabel="Öppen"
+      />,
+    )
+    expect(screen.getByText('Öppen')).toBeInTheDocument()
+  })
+
   it('says when nobody needs to send anything', () => {
     renderWithProviders(
       <SettlementSummaryCard

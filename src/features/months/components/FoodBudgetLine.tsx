@@ -3,17 +3,20 @@ import { formatSek } from '@/shared/domain/money'
 interface Props {
   foodBudget: number
   perPerson: number
+  /** Without it the line is plain text, e.g. on a settled month. */
   onClick?: () => void
 }
 
 export function FoodBudgetLine({ foodBudget, perPerson, onClick }: Props) {
+  const text = `Matbudget ${formatSek(foodBudget)} · ${formatSek(perPerson)} per person`
+  if (!onClick) return <span className="text-sm text-muted-foreground">{text}</span>
   return (
     <button
       type="button"
       onClick={onClick}
       className="text-sm text-muted-foreground hover:text-foreground"
     >
-      {`Matbudget ${formatSek(foodBudget)} · ${formatSek(perPerson)} per person`}
+      {text}
     </button>
   )
 }

@@ -4,6 +4,7 @@ const GENERIC = 'Något gick fel. Försök igen.'
 
 export const errorMessagesByCode: Record<string, string> = {
   'Entry.MemberNotParticipant': 'Medlemmen deltar inte i den här månaden.',
+  'Entry.NotYourEntry': 'Du kan bara ändra dina egna poster och poster för medlemmar utan konto.',
   'Household.CreationNotAllowed': 'Du har inte blivit inbjuden till något hushåll än.',
   'Household.NotFound': 'Hushållet hittades inte.',
   'Household.OwnerRequired': 'Bara hushållets ägare kan göra det här.',
@@ -20,7 +21,9 @@ export const errorMessagesByCode: Record<string, string> = {
   'Month.AlreadyExists': 'Det finns redan en månad för den perioden.',
   'Month.InvalidParticipants': 'Ogiltiga deltagare för månaden.',
   'Month.NotFound': 'Månaden hittades inte.',
+  'Month.NoPreviousMonth': 'Det finns ingen tidigare månad att kopiera från.',
   'Month.ParticipantHasEntries': 'Någon du tog bort har inkomster eller utgifter den här månaden.',
+  'Month.Settled': 'Månaden är avräknad och kan inte ändras. Öppna den igen för att ändra.',
   'Income.NotFound': 'Inkomsten hittades inte.',
   'Expense.NotFound': 'Utgiften hittades inte.',
   'GroceryList.NotFound': 'Listan hittades inte.',

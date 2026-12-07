@@ -16,6 +16,8 @@ interface Props {
   to?: string
   /** The signed-in caller's member; their transfers read "X skickar dig" / "Du skickar till X". */
   myMemberId?: string
+  /** The month's status text (e.g. "Öppen"), shown as a small pill. */
+  statusLabel?: string
 }
 
 const cardClass = 'block rounded-[20px] bg-hero p-[18px] text-white'
@@ -27,6 +29,7 @@ export function SettlementSummaryCard({
   monthName,
   to,
   myMemberId,
+  statusLabel,
 }: Props) {
   const keeps = equalLeftOver(settlement)
   // The settlement carries each member's name, so transfers read right even before (or without) the members list.
@@ -34,7 +37,16 @@ export function SettlementSummaryCard({
     nameOf(memberNames, id, settlement.members.find((m) => m.memberId === id)?.name)
   const content = (
     <>
-      <span className="text-sm text-hero-muted">{`Alla behåller i ${monthName}`}</span>
+      {statusLabel ? (
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-sm text-hero-muted">{`Alla behåller i ${monthName}`}</span>
+          <span className="rounded-full bg-hero-inset px-2.5 py-0.5 text-xs font-semibold">
+            {statusLabel}
+          </span>
+        </div>
+      ) : (
+        <span className="text-sm text-hero-muted">{`Alla behåller i ${monthName}`}</span>
+      )}
       {keeps !== null && (
         <p className="mt-1 text-[30px] font-extrabold tracking-tight tabular-nums">
           {formatSek(keeps)}

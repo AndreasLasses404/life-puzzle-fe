@@ -23,6 +23,7 @@ import { Label } from '@/shared/ui/label'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
 import { useCreateEntry, useDeleteEntry, useUpdateEntry } from '../api/useEntryMutations'
 import { entryFormSchema, type EntryFormInput, type EntryFormValues } from '../entryForm'
+import { canWriteEntry } from '../domain/entryWriteAccess'
 import type { EntryKind } from '../entryKind'
 
 export interface EntrySheetInitial {
@@ -78,7 +79,7 @@ function EntryForm({
   onKindChange: (kind: EntryKind) => void
   onClose: () => void
 }) {
-  const { memberId: myMemberId } = useCurrentHousehold()
+  const { memberId: myMemberId, role } = useCurrentHousehold()
   const entry = initial?.entry
   const [error, setError] = useState<unknown>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -87,9 +88,11 @@ function EntryForm({
   const remove = useDeleteEntry(householdId, month.id)
   const pending = create.isPending || update.isPending || remove.isPending
 
-  const participants = members.filter((m) => month.participantIds.includes(m.id))
+  const participants = members.filter(
+    (m) => month.participantIds.includes(m.id) && canWriteEntry(myMemberId, role, m),
+  )
   const defaultMemberId =
-    entry?.memberId ?? (month.participantIds.includes(myMemberId) ? myMemberId : null)
+    entry?.memberId ?? (participants.some((m) => m.id === myMemberId) ? myMemberId : null)
 
   const { register, handleSubmit, setValue, control, formState } = useForm<
     EntryFormInput,
