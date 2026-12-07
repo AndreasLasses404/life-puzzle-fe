@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { appRoutes } from '@/app/router'
-import { API_BASE_URL, household, ids, ownerMember, partnerMember } from '@/test/msw/fixtures'
+import {
+  API_BASE_URL,
+  childMember,
+  household,
+  ids,
+  ownerMember,
+  partnerMember,
+} from '@/test/msw/fixtures'
 import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -15,6 +22,7 @@ const liv = {
   name: 'Liv',
   role: 'Member',
   isLinked: false,
+  kind: 'Adult',
   createdAtUtc: '2026-11-01T08:00:00Z',
   updatedAtUtc: null,
 }
@@ -108,7 +116,100 @@ describe('SettingsPage', () => {
     expect(
       within(await screen.findByRole('list', { name: 'Medlemmar' })).getByText('Sam'),
     ).toBeInTheDocument()
-    expect(body).toEqual({ name: 'Sam' })
+    expect(body).toEqual({ name: 'Sam', kind: 'Adult' })
+  })
+
+  it('owner adds a Barn member: Vuxen is preselected and POST includes kind Child', async () => {
+    let body: unknown
+    server.use(
+      http.post(`${base}/members`, async ({ request }) => {
+        body = await request.json()
+        mockMembers([ownerMember, partnerMember, liv, { ...childMember, name: 'Mio' }])
+        return HttpResponse.json({ ...childMember, name: 'Mio' }, { status: 201 })
+      }),
+    )
+    renderSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Lägg till medlem' }))
+    expect(await screen.findByRole('radio', { name: 'Vuxen' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Barn' })).not.toBeChecked()
+    await userEvent.type(screen.getByLabelText('Namn'), 'Mio')
+    await userEvent.click(screen.getByRole('radio', { name: 'Barn' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Spara' }))
+    const list = await screen.findByRole('list', { name: 'Medlemmar' })
+    await waitFor(() =>
+      expect(within(within(list).getByText('Mio').closest('li')!).getByText('barn')).toBeVisible(),
+    )
+    expect(body).toEqual({ name: 'Mio', kind: 'Child' })
+  })
+
+  it('shows a barn badge for child members only, also to non-owners', async () => {
+    mockMembers([ownerMember, partnerMember, childMember])
+    server.use(http.get(`${base}`, () => HttpResponse.json({ ...household, role: 'Member' })))
+    renderSettings()
+    const rows = within(await screen.findByRole('list', { name: 'Medlemmar' })).getAllByRole(
+      'listitem',
+    )
+    expect(within(rows[0]!).queryByText('barn')).toBeNull()
+    expect(within(rows[1]!).queryByText('barn')).toBeNull()
+    expect(within(rows[2]!).getByText('barn')).toBeInTheDocument()
+    expect(within(rows[2]!).queryByRole('button')).toBeNull()
+  })
+
+  it('owner edits a member: sheet is prefilled and PUT sends name and kind', async () => {
+    let body: unknown
+    server.use(
+      http.put(`${base}/members/${ids.liv}`, async ({ request }) => {
+        body = await request.json()
+        mockMembers([ownerMember, partnerMember, { ...liv, kind: 'Child' }])
+        return HttpResponse.json({ ...liv, kind: 'Child' })
+      }),
+    )
+    renderSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Redigera Liv' }))
+    expect(await screen.findByLabelText('Namn')).toHaveValue('Liv')
+    expect(screen.getByRole('radio', { name: 'Vuxen' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Barn' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Spara' }))
+    await waitFor(() => expect(body).toEqual({ name: 'Liv', kind: 'Child' }))
+    const list = screen.getByRole('list', { name: 'Medlemmar' })
+    expect(
+      await within(within(list).getByText('Liv').closest('li')!).findByText('barn'),
+    ).toBeInTheDocument()
+  })
+
+  it('editing a child prefills Barn', async () => {
+    mockMembers([ownerMember, partnerMember, childMember])
+    renderSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Redigera Mio' }))
+    expect(await screen.findByRole('radio', { name: 'Barn' })).toBeChecked()
+  })
+
+  it('editing the owner disables Barn and shows the hint', async () => {
+    renderSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Redigera Erik' }))
+    expect(await screen.findByRole('radio', { name: 'Barn' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Vuxen' })).toBeEnabled()
+    expect(screen.getByText('Ägaren måste vara vuxen')).toBeInTheDocument()
+  })
+
+  it('shows API errors inside the member sheet and keeps it open', async () => {
+    server.use(
+      http.put(`${base}/members/${ids.erik}`, () =>
+        HttpResponse.json(
+          { status: 409, errorCode: 'Member.IsOwner', title: 'x' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    )
+    renderSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Redigera Erik' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Spara' }))
+    expect(
+      await screen.findByText(
+        'Det går inte att göra så med hushållets ägare (ägaren kan inte tas bort eller markeras som barn).',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Namn')).toBeInTheDocument()
   })
 
   it('owner deleting a member in a month shows "Medlemmen finns med i en månad och kan inte tas bort."', async () => {

@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { NameSheet } from '@/features/households/components/NameSheet'
 import type { MemberResponse } from '@/shared/api/types'
 import { Button } from '@/shared/ui/button'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useCreateMember } from '../api/useMemberMutations'
 import { MemberRow } from './MemberRow'
+import { MemberSheet } from './MemberSheet'
 
 interface Props {
   householdId: string
@@ -56,7 +56,7 @@ export function MembersSection({
           >
             Lägg till medlem
           </Button>
-          <NameSheet
+          <MemberSheet
             open={adding}
             onOpenChange={setAdding}
             title="Lägg till medlem"

@@ -21,6 +21,7 @@ export const ids = {
   electricityAnna: '55555555-5555-4555-8555-555555555552',
   insuranceErik: '55555555-5555-4555-8555-555555555553',
   liv: '22222222-2222-4222-8222-222222222223',
+  mio: '22222222-2222-4222-8222-222222222224',
   invitation: '66666666-6666-4666-8666-666666666661',
   groceryListIca: '88888888-8888-4888-8888-888888888881',
   groceryListSystemet: '88888888-8888-4888-8888-888888888882',
@@ -58,6 +59,18 @@ export const partnerMember = {
   role: 'Member',
   isLinked: true,
   kind: 'Adult',
+  createdAtUtc,
+  updatedAtUtc: null,
+} satisfies MemberResponse
+
+/** A child member: not preselected when a month is created without an earlier month. */
+export const childMember = {
+  id: ids.mio,
+  householdId: ids.household,
+  name: 'Mio',
+  role: 'Member',
+  isLinked: false,
+  kind: 'Child',
   createdAtUtc,
   updatedAtUtc: null,
 } satisfies MemberResponse

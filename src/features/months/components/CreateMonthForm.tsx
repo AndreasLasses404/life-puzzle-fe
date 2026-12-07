@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { useMembers } from '@/features/members/api/useMembers'
+import { isChild } from '@/features/members/memberKind'
 import { ParticipantsFieldset } from '@/features/members/components/ParticipantsFieldset'
 import type { MemberResponse, MonthResponse } from '@/shared/api/types'
 import { formatAmountForInput } from '@/shared/domain/money'
@@ -69,7 +70,7 @@ function CreateMonthFormBody({ householdId, ym, members, source, onCancel }: Bod
     resolver: zodResolver(foodBudgetFormSchema),
     defaultValues: {
       foodBudget: source ? formatAmountForInput(source.foodBudget) : '',
-      participantIds: source?.participantIds ?? members.map((m) => m.id),
+      participantIds: source?.participantIds ?? members.filter((m) => !isChild(m)).map((m) => m.id),
     },
   })
   const { errors } = formState

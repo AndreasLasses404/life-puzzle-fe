@@ -3,34 +3,41 @@ import { toast } from 'sonner'
 import { groceryListKeys } from '@/features/grocery-lists/api/groceryListKeys'
 import { unwrap } from '@/shared/api/apiError'
 import { useApi } from '@/shared/api/useApi'
+import type { MemberKind } from '../memberKind'
 import { memberKeys } from './memberKeys'
+
+export interface MemberInput {
+  name: string
+  kind: MemberKind
+}
 
 export function useCreateMember(householdId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
     meta: { silent: true },
-    mutationFn: async (name: string) =>
+    mutationFn: async ({ name, kind }: MemberInput) =>
       unwrap(
         await api.POST('/api/households/{householdId}/members', {
           params: { path: { householdId } },
-          body: { name },
+          body: { name, kind },
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: memberKeys.list(householdId) }),
   })
 }
 
-export function useRenameMember(householdId: string, memberId: string) {
+/** Always sends `kind`: it is unconfirmed whether omitting it keeps the stored value. */
+export function useUpdateMember(householdId: string, memberId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
     meta: { silent: true },
-    mutationFn: async (name: string) =>
+    mutationFn: async ({ name, kind }: MemberInput) =>
       unwrap(
         await api.PUT('/api/households/{householdId}/members/{memberId}', {
           params: { path: { householdId, memberId } },
-          body: { name },
+          body: { name, kind },
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: memberKeys.list(householdId) }),
