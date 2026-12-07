@@ -60,6 +60,30 @@ export async function mockApi(target: Page) {
       if (found) return json(route, found)
     }
     if (method === 'POST') {
+      if (pathname === `${base}/months/next`) {
+        // Like the backend: copies the latest month (budget, participants, entries) into latest + 1.
+        const latest = months.reduce((a, b) =>
+          a.year * 12 + a.month >= b.year * 12 + b.month ? a : b,
+        )
+        const id = crypto.randomUUID()
+        const copyEntries = (entries: MonthDetailResponse['incomes']) =>
+          entries.map((e) => ({ ...e, id: crypto.randomUUID(), monthId: id }))
+        const created: MonthDetailResponse = {
+          ...structuredClone(latest),
+          id,
+          year: latest.month === 12 ? latest.year + 1 : latest.year,
+          month: (latest.month % 12) + 1,
+          status: 'New',
+          settledAtUtc: null,
+          copiedFromMonthId: latest.id,
+          incomes: copyEntries(latest.incomes),
+          expenses: copyEntries(latest.expenses),
+          createdAtUtc: new Date().toISOString(),
+          updatedAtUtc: null,
+        }
+        months.push(created)
+        return json(route, created, 201)
+      }
       if (pathname === `${base}/months`) {
         const body = request.postDataJSON() as {
           year: number

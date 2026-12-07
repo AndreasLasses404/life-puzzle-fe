@@ -20,6 +20,7 @@ export const errorMessagesByCode: Record<string, string> = {
   'Month.AlreadyExists': 'Det finns redan en månad för den perioden.',
   'Month.InvalidParticipants': 'Ogiltiga deltagare för månaden.',
   'Month.NotFound': 'Månaden hittades inte.',
+  'Month.NoPreviousMonth': 'Det finns ingen tidigare månad att kopiera från.',
   'Month.ParticipantHasEntries': 'Någon du tog bort har inkomster eller utgifter den här månaden.',
   'Income.NotFound': 'Inkomsten hittades inte.',
   'Expense.NotFound': 'Utgiften hittades inte.',
