@@ -4,15 +4,20 @@ import type { MonthResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { monthKeys } from './monthKeys'
 
+type Api = ReturnType<typeof useApi>
+
+export async function fetchMonths(api: Api, householdId: string): Promise<MonthResponse[]> {
+  return unwrap(
+    await api.GET('/api/households/{householdId}/months', {
+      params: { path: { householdId }, query: { page: 1, pageSize: 100 } },
+    }),
+  ).items
+}
+
 export function useMonths(householdId: string) {
   const api = useApi()
   return useQuery({
     queryKey: monthKeys.list(householdId),
-    queryFn: async (): Promise<MonthResponse[]> =>
-      unwrap(
-        await api.GET('/api/households/{householdId}/months', {
-          params: { path: { householdId }, query: { page: 1, pageSize: 100 } },
-        }),
-      ).items,
+    queryFn: () => fetchMonths(api, householdId),
   })
 }
