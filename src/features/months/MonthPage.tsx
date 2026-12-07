@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { EntryList } from '@/features/entries/components/EntryList'
+import { canWriteEntry } from '@/features/entries/domain/entryWriteAccess'
 import { EntrySheet, type EntrySheetInitial } from '@/features/entries/components/EntrySheet'
 import type { EntryKind } from '@/features/entries/entryKind'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
@@ -108,8 +109,13 @@ function MonthContent({
   memberNames: Map<string, string>
   month: MonthDetailResponse
 }) {
+  const household = useCurrentHousehold()
   const editable = !isSettled(month.status)
   const [tab, setTab] = useState<TabValue>('utgifter')
+  const membersById = new Map(members.map((m) => [m.id, m]))
+  const canWrite = (memberId: string) =>
+    canWriteEntry(household.memberId, household.role, membersById.get(memberId))
+  const canAdd = month.participantIds.some(canWrite)
   const [sheet, setSheet] = useState<{ initial: EntrySheetInitial; open: boolean } | null>(null)
   const openSheet = (initial: EntrySheetInitial) => setSheet({ initial, open: true })
   const add = (kind: EntryKind) => () => openSheet({ kind })
@@ -119,6 +125,7 @@ function MonthContent({
       memberNames={memberNames}
       emptyText="Inga utgifter än"
       onSelect={editable ? (entry) => openSheet({ kind: 'expense', entry }) : undefined}
+      canSelect={(entry) => canWrite(entry.memberId)}
     />
   )
   const incomes = (
@@ -127,6 +134,7 @@ function MonthContent({
       memberNames={memberNames}
       emptyText="Inga inkomster än"
       onSelect={editable ? (entry) => openSheet({ kind: 'income', entry }) : undefined}
+      canSelect={(entry) => canWrite(entry.memberId)}
     />
   )
   const settlement = (
@@ -158,7 +166,7 @@ function MonthContent({
           </TabsContent>
         </div>
         <div className="pointer-events-none fixed inset-x-0 bottom-(--bottom-nav-h) mx-auto flex max-w-md flex-col items-end gap-3">
-          {editable && (
+          {editable && canAdd && (
             <Button
               type="button"
               size="icon"

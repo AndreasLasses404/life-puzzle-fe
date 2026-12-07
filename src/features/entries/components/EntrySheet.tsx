@@ -7,6 +7,7 @@ import {
   guessMyMemberId,
   setLastChosenMember,
 } from '@/features/members/guessMyMemberId'
+import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
 import type { MemberResponse, MonthDetailResponse, MonthEntryResponse } from '@/shared/api/types'
 import { formatAmountForInput } from '@/shared/domain/money'
@@ -28,6 +29,7 @@ import { Label } from '@/shared/ui/label'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
 import { useCreateEntry, useDeleteEntry, useUpdateEntry } from '../api/useEntryMutations'
 import { entryFormSchema, type EntryFormInput, type EntryFormValues } from '../entryForm'
+import { canWriteEntry } from '../domain/entryWriteAccess'
 import type { EntryKind } from '../entryKind'
 
 export interface EntrySheetInitial {
@@ -92,12 +94,15 @@ function EntryForm({
   const remove = useDeleteEntry(householdId, month.id)
   const pending = create.isPending || update.isPending || remove.isPending
 
-  const participants = members.filter((m) => month.participantIds.includes(m.id))
+  const caller = useCurrentHousehold()
+  const participants = members.filter(
+    (m) => month.participantIds.includes(m.id) && canWriteEntry(caller.memberId, caller.role, m),
+  )
+  const guessedMemberId = user
+    ? guessMyMemberId(members, month.participantIds, user, getLastChosenMember(householdId))
+    : null
   const defaultMemberId =
-    entry?.memberId ??
-    (user
-      ? guessMyMemberId(members, month.participantIds, user, getLastChosenMember(householdId))
-      : null)
+    entry?.memberId ?? (participants.some((m) => m.id === guessedMemberId) ? guessedMemberId : null)
 
   const { register, handleSubmit, setValue, control, formState } = useForm<
     EntryFormInput,
