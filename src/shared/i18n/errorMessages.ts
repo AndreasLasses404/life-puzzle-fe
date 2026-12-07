@@ -15,7 +15,8 @@ export const errorMessagesByCode: Record<string, string> = {
   'Invitation.InvalidMember': 'Den valda medlemmen kan inte kopplas till en inbjudan.',
   'Invitation.NotFound': 'Inbjudan hittades inte.',
   'Member.InUse': 'Medlemmen finns med i en månad och kan inte tas bort.',
-  'Member.IsOwner': 'Hushållets ägare kan inte tas bort.',
+  'Member.IsOwner':
+    'Det går inte att göra så med hushållets ägare (ägaren kan inte tas bort eller markeras som barn).',
   'Member.NotFound': 'Medlemmen hittades inte.',
   'Member.NotLinked': 'Medlemmen är inte kopplad till något konto.',
   'Month.AlreadyExists': 'Det finns redan en månad för den perioden.',

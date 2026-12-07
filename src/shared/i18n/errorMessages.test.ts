@@ -17,6 +17,12 @@ describe('errorMessage', () => {
     ).toBe('Du har inte blivit inbjuden till något hushåll än.')
   })
 
+  it('returns Swedish text for Member.IsOwner', () => {
+    expect(errorMessage(new ApiError({ status: 409, errorCode: 'Member.IsOwner' }))).toBe(
+      'Det går inte att göra så med hushållets ägare (ägaren kan inte tas bort eller markeras som barn).',
+    )
+  })
+
   it('returns Swedish text for Month.Settled', () => {
     expect(errorMessage(new ApiError({ status: 409, errorCode: 'Month.Settled' }))).toBe(
       'Månaden är avräknad och kan inte ändras. Öppna den igen för att ändra.',

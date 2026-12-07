@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
-import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
+import {
+  API_BASE_URL,
+  childMember,
+  household,
+  ids,
+  monthDec2026,
+  ownerMember,
+  partnerMember,
+} from '@/test/msw/fixtures'
 import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -28,14 +36,30 @@ const newMonth = {
 function mockBackend({
   monthStatus = 201,
   source = true,
-}: { monthStatus?: number; source?: boolean } = {}) {
+  withChild = false,
+  sourceParticipantIds,
+}: {
+  monthStatus?: number
+  source?: boolean
+  withChild?: boolean
+  sourceParticipantIds?: string[]
+} = {}) {
   mockHouseholdData({ months: [] })
+  const sourceMonth = sourceParticipantIds
+    ? { ...monthDec2026, participantIds: sourceParticipantIds }
+    : monthDec2026
   const posts: { month: unknown[]; other: string[] } = { month: [], other: [] }
   let created = false
+  if (withChild)
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/members`, () =>
+        HttpResponse.json(page([ownerMember, partnerMember, childMember])),
+      ),
+    )
   server.use(
     http.get(`${base}/${ids.monthDec2026}`, () => HttpResponse.json(monthDec2026)),
     http.get(base, () =>
-      HttpResponse.json(page([...(created ? [newMonth] : []), ...(source ? [monthDec2026] : [])])),
+      HttpResponse.json(page([...(created ? [newMonth] : []), ...(source ? [sourceMonth] : [])])),
     ),
     http.get(`${base}/${newMonthId}`, () =>
       HttpResponse.json({ ...monthDec2026, ...newMonth, incomes: [], expenses: [] }),
@@ -89,12 +113,40 @@ describe('CreateMonthForm', () => {
     expect(screen.queryByRole('group', { name: /Kopiera från/ })).not.toBeInTheDocument()
   })
 
-  it('with no earlier month it has an empty budget and all members ticked', async () => {
+  it('with no earlier month it has an empty budget and all adult members ticked', async () => {
     mockBackend({ source: false })
     await openForm()
     expect(screen.getByLabelText('Matbudget')).toHaveValue('')
     expect(screen.getByRole('checkbox', { name: 'Erik' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Anna' })).toBeChecked()
+  })
+
+  it('with no earlier month a child is listed but unchecked, and ticking it sends its id', async () => {
+    const posts = mockBackend({ source: false, withChild: true })
+    await openForm()
+    expect(screen.getByRole('checkbox', { name: 'Erik' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Anna' })).toBeChecked()
+    const child = screen.getByRole('checkbox', { name: 'Mio' })
+    expect(child).not.toBeChecked()
+    await userEvent.type(screen.getByLabelText('Matbudget'), '7000')
+    await userEvent.click(child)
+    await userEvent.click(screen.getByRole('button', { name: 'Skapa månad' }))
+    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(posts.month).toEqual([
+      { year: 2027, month: 2, foodBudget: 7000, participantIds: [ids.erik, ids.anna, ids.mio] },
+    ])
+  })
+
+  it('with an earlier month that includes the child, the child is checked', async () => {
+    mockBackend({ withChild: true, sourceParticipantIds: [ids.erik, ids.anna, ids.mio] })
+    await openForm()
+    expect(screen.getByRole('checkbox', { name: 'Mio' })).toBeChecked()
+  })
+
+  it('with an earlier month that excludes the child, the child stays unchecked', async () => {
+    mockBackend({ withChild: true })
+    await openForm()
+    expect(screen.getByRole('checkbox', { name: 'Mio' })).not.toBeChecked()
   })
 
   it('submitting sends a single POST /months and shows the new month', async () => {
