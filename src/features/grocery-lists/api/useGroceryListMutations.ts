@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { unwrap } from '@/shared/api/apiError'
+import { toast } from 'sonner'
+import { ApiError, unwrap } from '@/shared/api/apiError'
 import type { GroceryListDetailResponse, GroceryListResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { applyListToDetail, removeList, upsertList } from '../domain/groceryCache'
@@ -48,6 +49,59 @@ export function useRenameGroceryList(householdId: string, listId: string) {
         groceryListKeys.detail(householdId, listId),
         (detail) => applyListToDetail(detail, list),
       )
+    },
+  })
+}
+
+/** Sets (a member id) or clears (null) who is shopping for the list. Optimistic. */
+export function useSetGroceryListShopper(householdId: string, listId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  const listsKey = groceryListKeys.lists(householdId)
+  const detailKey = groceryListKeys.detail(householdId, listId)
+
+  const setShopper = (shopperMemberId: string | null) => {
+    queryClient.setQueryData<Lists>(listsKey, (lists) =>
+      lists?.map((l) => (l.id === listId ? { ...l, shopperMemberId } : l)),
+    )
+    queryClient.setQueryData<GroceryListDetailResponse>(detailKey, (detail) =>
+      detail ? { ...detail, shopperMemberId } : detail,
+    )
+  }
+
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (memberId: string | null) =>
+      unwrap(
+        await api.PUT('/api/households/{householdId}/grocery-lists/{groceryListId}/shopper', {
+          params: { path: { householdId, groceryListId: listId } },
+          body: { memberId },
+        }),
+      ),
+    onMutate: async (memberId) => {
+      await queryClient.cancelQueries({ queryKey: listsKey })
+      await queryClient.cancelQueries({ queryKey: detailKey })
+      const previous =
+        queryClient.getQueryData<GroceryListDetailResponse>(detailKey)?.shopperMemberId ??
+        queryClient.getQueryData<Lists>(listsKey)?.find((l) => l.id === listId)?.shopperMemberId ??
+        null
+      setShopper(memberId)
+      return { previous }
+    },
+    onSuccess: (list) => {
+      queryClient.setQueryData<Lists>(listsKey, (lists) => upsertList(lists, list))
+      queryClient.setQueryData<GroceryListDetailResponse>(detailKey, (detail) =>
+        applyListToDetail(detail, list),
+      )
+    },
+    onError: (error, _memberId, context) => {
+      if (error instanceof ApiError && error.status === 404) {
+        void queryClient.invalidateQueries({ queryKey: listsKey })
+        void queryClient.invalidateQueries({ queryKey: detailKey })
+      } else if (context) {
+        setShopper(context.previous)
+      }
+      toast.error('Kunde inte ändra vem som handlar.')
     },
   })
 }

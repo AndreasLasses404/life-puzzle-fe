@@ -24,6 +24,7 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     name: list.name,
     createdAtUtc: list.createdAtUtc,
     updatedAtUtc: list.updatedAtUtc,
+    shopperMemberId: list.shopperMemberId ?? null,
   })
   const find = (id: unknown) => lists.find((l) => l.id === id)
   const notFound = (errorCode: string) =>
@@ -57,6 +58,13 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       const list = find(params.listId)
       if (!list) return notFound('GroceryList.NotFound')
       Object.assign(list, (await request.json()) as { name: string }, { updatedAtUtc: now() })
+      return HttpResponse.json(summary(list))
+    }),
+    http.put(`${base}/:listId/shopper`, async ({ params, request }) => {
+      const list = find(params.listId)
+      if (!list) return notFound('GroceryList.NotFound')
+      const { memberId } = (await request.json()) as { memberId: string | null }
+      Object.assign(list, { shopperMemberId: memberId, updatedAtUtc: now() })
       return HttpResponse.json(summary(list))
     }),
     http.delete(`${base}/:listId`, ({ params }) => {

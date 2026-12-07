@@ -43,7 +43,12 @@ export function removeList(lists: Lists, listId: string): Lists {
 
 export function applyListToDetail(detail: Detail, list: GroceryListResponse): Detail {
   if (!detail || detail.id !== list.id) return detail
-  return { ...detail, name: list.name, updatedAtUtc: list.updatedAtUtc }
+  return {
+    ...detail,
+    name: list.name,
+    updatedAtUtc: list.updatedAtUtc,
+    shopperMemberId: list.shopperMemberId,
+  }
 }
 
 /**

@@ -4,6 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
 import { appRoutes } from '@/app/router'
+import type { GroceryListDetailResponse } from '@/shared/api/types'
 import { createFakeGroceryHub, type FakeGroceryHub } from '@/test/fakeGroceryHub'
 import {
   API_BASE_URL,
@@ -21,8 +22,11 @@ import { groceryListKeys } from './api/groceryListKeys'
 
 const listRoute = `/hushall/${ids.household}/inkopslistor/${ids.groceryListIca}`
 
-function renderList(hub: FakeGroceryHub = createFakeGroceryHub()) {
-  const store = mockGroceryData([{ ...groceryListSystemet, items: [] }, groceryListIcaDetail])
+function renderList(
+  hub: FakeGroceryHub = createFakeGroceryHub(),
+  ica: GroceryListDetailResponse = groceryListIcaDetail,
+) {
+  const store = mockGroceryData([{ ...groceryListSystemet, items: [] }, ica])
   const queryClient = createQueryClient({ queryRetry: 0 })
   renderWithProviders(null, { routes: appRoutes, route: listRoute, hub: () => hub, queryClient })
   /** Joined, and the catch-up refetch that follows joining has landed. */
@@ -162,6 +166,62 @@ describe('GroceryListPage', () => {
     expect(screen.queryByText('Återansluter…')).not.toBeInTheDocument()
     act(() => hub.simulateReconnecting())
     expect(await screen.findByRole('status')).toHaveTextContent('Återansluter…')
+  })
+
+  describe('shopper', () => {
+    const toggleButton = () => screen.findByRole('button', { name: 'Jag handlar' })
+
+    it('toggles the caller as shopper on and off', async () => {
+      const { store } = renderList()
+      const button = await toggleButton()
+      expect(button).toHaveAttribute('aria-pressed', 'false')
+      await userEvent.click(button)
+      expect(button).toHaveAttribute('aria-pressed', 'true')
+      await waitFor(() =>
+        expect(store.find((l) => l.id === ids.groceryListIca)?.shopperMemberId).toBe(ids.erik),
+      )
+      await userEvent.click(button)
+      expect(button).toHaveAttribute('aria-pressed', 'false')
+      await waitFor(() =>
+        expect(store.find((l) => l.id === ids.groceryListIca)?.shopperMemberId).toBeNull(),
+      )
+    })
+
+    it('shows another shopper and lets the caller take over', async () => {
+      renderList(createFakeGroceryHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
+      expect(await screen.findByText('Anna handlar')).toBeInTheDocument()
+      const button = await toggleButton()
+      expect(button).toBeEnabled()
+      expect(button).toHaveAttribute('aria-pressed', 'false')
+      await userEvent.click(button)
+      expect(button).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
+    })
+
+    it('follows GroceryListUpdated events, including a clear', async () => {
+      const { hub, live } = renderList()
+      await toggleButton()
+      await live()
+      act(() => hub.emit('GroceryListUpdated', { ...groceryListIca, shopperMemberId: ids.anna }))
+      expect(await screen.findByText('Anna handlar')).toBeInTheDocument()
+      act(() => hub.emit('GroceryListUpdated', { ...groceryListIca, shopperMemberId: ids.erik }))
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Jag handlar' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        ),
+      )
+      expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
+      act(() => hub.emit('GroceryListUpdated', { ...groceryListIca, shopperMemberId: null }))
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Jag handlar' })).toHaveAttribute(
+          'aria-pressed',
+          'false',
+        ),
+      )
+      expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
+      expect(screen.queryByText('Erik handlar')).not.toBeInTheDocument()
+    })
   })
 
   describe('editing', () => {

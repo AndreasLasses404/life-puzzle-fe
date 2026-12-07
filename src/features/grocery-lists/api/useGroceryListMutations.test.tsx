@@ -18,6 +18,7 @@ import {
   useCreateGroceryList,
   useDeleteGroceryList,
   useRenameGroceryList,
+  useSetGroceryListShopper,
 } from './useGroceryListMutations'
 
 const base = `${API_BASE_URL}/api/households/${ids.household}/grocery-lists`
@@ -63,6 +64,107 @@ describe('list mutations', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(queryClient.getQueryData<GroceryListResponse[]>(listsKey)?.[0].name).toBe('Willys')
     expect(queryClient.getQueryData<GroceryListDetailResponse>(detailKey)?.name).toBe('Willys')
+  })
+
+  describe('set shopper', () => {
+    const shopperUrl = `${base}/${ids.groceryListIca}/shopper`
+    const shopperOf = (queryClient: ReturnType<typeof setup>['queryClient']) => ({
+      list: queryClient.getQueryData<GroceryListResponse[]>(listsKey)?.[0].shopperMemberId,
+      detail: queryClient.getQueryData<GroceryListDetailResponse>(detailKey)?.shopperMemberId,
+    })
+
+    it('sets the cache before the request resolves, then writes the response', async () => {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      let body: unknown
+      server.use(
+        http.put(shopperUrl, async ({ request }) => {
+          body = await request.json()
+          await gate
+          return HttpResponse.json({
+            ...groceryListIca,
+            shopperMemberId: ids.erik,
+            updatedAtUtc: '2026-12-04T08:00:00Z',
+          })
+        }),
+      )
+      const { queryClient, wrapper } = setup()
+      const { result } = renderHook(
+        () => useSetGroceryListShopper(ids.household, ids.groceryListIca),
+        { wrapper },
+      )
+      act(() => result.current.mutate(ids.erik))
+      await waitFor(() =>
+        expect(shopperOf(queryClient)).toEqual({ list: ids.erik, detail: ids.erik }),
+      )
+      expect(result.current.isPending).toBe(true)
+      release()
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(body).toEqual({ memberId: ids.erik })
+      expect(queryClient.getQueryData<GroceryListResponse[]>(listsKey)?.[0].updatedAtUtc).toBe(
+        '2026-12-04T08:00:00Z',
+      )
+      expect(queryClient.getQueryData<GroceryListDetailResponse>(detailKey)?.updatedAtUtc).toBe(
+        '2026-12-04T08:00:00Z',
+      )
+    })
+
+    it('sends null to clear the shopper', async () => {
+      let body: unknown
+      server.use(
+        http.put(shopperUrl, async ({ request }) => {
+          body = await request.json()
+          return HttpResponse.json({ ...groceryListIca, shopperMemberId: null })
+        }),
+      )
+      const { queryClient, wrapper } = setup()
+      queryClient.setQueryData(listsKey, [{ ...groceryListIca, shopperMemberId: ids.anna }])
+      queryClient.setQueryData(detailKey, { ...groceryListIcaDetail, shopperMemberId: ids.anna })
+      const { result } = renderHook(
+        () => useSetGroceryListShopper(ids.household, ids.groceryListIca),
+        { wrapper },
+      )
+      act(() => result.current.mutate(null))
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(body).toEqual({ memberId: null })
+      expect(shopperOf(queryClient)).toEqual({ list: null, detail: null })
+    })
+
+    it('restores the previous shopper on a 400', async () => {
+      server.use(
+        http.put(shopperUrl, () =>
+          HttpResponse.json({ status: 400, errorCode: 'Member.NotFound' }, { status: 400 }),
+        ),
+      )
+      const { queryClient, wrapper } = setup()
+      queryClient.setQueryData(listsKey, [{ ...groceryListIca, shopperMemberId: ids.anna }])
+      queryClient.setQueryData(detailKey, { ...groceryListIcaDetail, shopperMemberId: ids.anna })
+      const { result } = renderHook(
+        () => useSetGroceryListShopper(ids.household, ids.groceryListIca),
+        { wrapper },
+      )
+      act(() => result.current.mutate(ids.erik))
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      expect(shopperOf(queryClient)).toEqual({ list: ids.anna, detail: ids.anna })
+    })
+
+    it('invalidates the list queries instead of restoring on a 404', async () => {
+      server.use(
+        http.put(shopperUrl, () =>
+          HttpResponse.json({ status: 404, errorCode: 'GroceryList.NotFound' }, { status: 404 }),
+        ),
+      )
+      const { queryClient, wrapper } = setup()
+      const { result } = renderHook(
+        () => useSetGroceryListShopper(ids.household, ids.groceryListIca),
+        { wrapper },
+      )
+      act(() => result.current.mutate(ids.erik))
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      expect(queryClient.getQueryState(listsKey)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true)
+      expect(shopperOf(queryClient)).toEqual({ list: ids.erik, detail: ids.erik })
+    })
   })
 
   it('delete removes from lists and clears last-used', async () => {

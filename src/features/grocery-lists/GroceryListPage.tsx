@@ -9,6 +9,8 @@ import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useClearCheckedItems, useUpdateGroceryItem } from './api/useGroceryItemMutations'
+import { useMembers } from '@/features/members/api/useMembers'
+import { useSetGroceryListShopper } from './api/useGroceryListMutations'
 import { useGroceryList } from './api/useGroceryLists'
 import { AddItemForm } from './components/AddItemForm'
 import { GroceryItemRow } from './components/GroceryItemRow'
@@ -23,15 +25,27 @@ import { useGroceryRealtimeStatus } from './realtime/GroceryRealtimeStatusContex
 
 export function GroceryListPage() {
   const { listId = '' } = useParams()
-  const { id: householdId } = useCurrentHousehold()
-  return <GroceryListView key={listId} householdId={householdId} listId={listId} />
+  const { id: householdId, memberId } = useCurrentHousehold()
+  return (
+    <GroceryListView key={listId} householdId={householdId} listId={listId} memberId={memberId} />
+  )
 }
 
-function GroceryListView({ householdId, listId }: { householdId: string; listId: string }) {
+function GroceryListView({
+  householdId,
+  listId,
+  memberId,
+}: {
+  householdId: string
+  listId: string
+  memberId: string
+}) {
   const { data: list, error, refetch } = useGroceryList(householdId, listId)
   const queryClient = useQueryClient()
   const update = useUpdateGroceryItem(householdId, listId)
   const clearChecked = useClearCheckedItems(householdId, listId)
+  const setShopper = useSetGroceryListShopper(householdId, listId)
+  const { data: members } = useMembers(householdId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useGroceryRealtimeStatus()
   const checkedHeadingId = useId()
@@ -68,6 +82,11 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
   const toggle = (item: (typeof list.items)[number], isChecked: boolean) =>
     update.mutate({ itemId: item.id, name: item.name, quantity: item.quantity ?? null, isChecked })
 
+  const shopperId = list.shopperMemberId ?? null
+  const iAmShopper = shopperId !== null && shopperId === memberId
+  const otherShopper =
+    shopperId !== null && !iAmShopper ? members?.find((m) => m.id === shopperId) : undefined
+
   return (
     <div className="flex flex-col gap-4">
       <header>
@@ -75,7 +94,23 @@ function GroceryListView({ householdId, listId }: { householdId: string; listId:
           <GroceryListSwitcher householdId={householdId} current={list} />
           <GroceryListMenu householdId={householdId} list={list} />
         </div>
-        <p className="text-sm text-muted-foreground">{`${toBuy.length} kvar`}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">{`${toBuy.length} kvar`}</p>
+          <div className="flex items-center gap-2">
+            {otherShopper ? (
+              <span className="text-sm text-muted-foreground">{`${otherShopper.name} handlar`}</span>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={iAmShopper ? 'default' : 'outline'}
+              aria-pressed={iAmShopper}
+              onClick={() => setShopper.mutate(iAmShopper ? null : memberId)}
+            >
+              Jag handlar
+            </Button>
+          </div>
+        </div>
       </header>
       {status === 'reconnecting' || status === 'offline' ? (
         <p role="status" className="text-sm text-muted-foreground">

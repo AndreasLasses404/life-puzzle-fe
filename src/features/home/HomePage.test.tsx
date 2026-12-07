@@ -13,6 +13,7 @@ import {
   groceryListIcaDetail,
   groceryListSystemet,
   household,
+  ids,
   monthDec2026,
   monthDec2026Settled,
 } from '@/test/msw/fixtures'
@@ -143,6 +144,33 @@ describe('HomePage', () => {
     expect(await within(card).findByText('5 kvar')).toBeInTheDocument()
     expect(within(card).getByText('3 av 8 avbockade · Systemet')).toBeInTheDocument()
     expect(card).toHaveAttribute('href', paths.groceryList(household.id, systemet.id))
+  })
+
+  describe('shopper on the grocery card', () => {
+    const renderWithShopper = async (shopperMemberId: string | null | undefined) => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([{ ...systemet, shopperMemberId }])
+      setLastGroceryListId(household.id, systemet.id)
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Inköpslista/ })
+      await within(card).findByText('5 kvar')
+      return card
+    }
+
+    it('says Du handlar when the caller is shopping', async () => {
+      const card = await renderWithShopper(ids.erik)
+      expect(await within(card).findByText('Du handlar')).toBeInTheDocument()
+    })
+
+    it('names another member who is shopping', async () => {
+      const card = await renderWithShopper(ids.anna)
+      expect(await within(card).findByText('Anna handlar')).toBeInTheDocument()
+    })
+
+    it('shows nothing when nobody is shopping', async () => {
+      const card = await renderWithShopper(null)
+      expect(within(card).queryByText(/handlar/)).not.toBeInTheDocument()
+    })
   })
 
   it('offers to create a list when there is none', async () => {
