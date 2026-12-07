@@ -5,6 +5,7 @@ import { nameOf } from '@/features/members/memberNames'
 import type { SettlementResponse } from '@/shared/api/types'
 import { formatSek } from '@/shared/domain/money'
 import { equalLeftOver } from '../domain/equalLeftOver'
+import { transferLabel } from '../transferLabel'
 
 interface Props {
   settlement: SettlementResponse
@@ -13,12 +14,20 @@ interface Props {
   monthName: string
   /** Makes the whole card a link, e.g. from Home to the month. */
   to?: string
+  /** The signed-in caller's member; their transfers read "X skickar dig" / "Du skickar till X". */
+  myMemberId?: string
 }
 
 const cardClass = 'block rounded-[20px] bg-hero p-[18px] text-white'
 
 /** The month in one card: what everyone keeps, who sends whom what, and the food account share. */
-export function SettlementSummaryCard({ settlement, memberNames, monthName, to }: Props) {
+export function SettlementSummaryCard({
+  settlement,
+  memberNames,
+  monthName,
+  to,
+  myMemberId,
+}: Props) {
   const keeps = equalLeftOver(settlement)
   // The settlement carries each member's name, so transfers read right even before (or without) the members list.
   const name = (id: string) =>
@@ -36,7 +45,7 @@ export function SettlementSummaryCard({ settlement, memberNames, monthName, to }
           <Row>Alla är jämnt</Row>
         ) : (
           settlement.transfers.map((t) => {
-            const label = `${name(t.fromMemberId)} → ${name(t.toMemberId)}`
+            const label = transferLabel(t, name, myMemberId)
             return (
               <Row
                 key={`${t.fromMemberId}-${t.toMemberId}`}

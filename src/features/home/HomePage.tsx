@@ -14,7 +14,7 @@ import { HomeHeader } from './components/HomeHeader'
 
 /** The household's start screen: this month's money and the grocery list at a glance. */
 export function HomePage() {
-  const { id: householdId, name } = useCurrentHousehold()
+  const { id: householdId, name, memberId } = useCurrentHousehold()
   const ym = currentYearMonth()
   const lookup = useMonthByYearMonth(householdId, ym)
   const members = useMembers(householdId)
@@ -41,6 +41,7 @@ export function HomePage() {
           memberNames={memberNameMap(members.data ?? [])}
           monthName={thisMonth}
           to={monthPath}
+          myMemberId={memberId}
         />
       )}
       <div className="grid grid-cols-2 gap-2.5">

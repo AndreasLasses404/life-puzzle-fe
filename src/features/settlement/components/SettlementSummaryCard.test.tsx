@@ -42,6 +42,45 @@ describe('SettlementSummaryCard', () => {
     ).toBeInTheDocument()
   })
 
+  it('says "<name> skickar dig" for a transfer to the caller', () => {
+    renderWithProviders(
+      <SettlementSummaryCard
+        settlement={settlement}
+        memberNames={names}
+        monthName="december"
+        myMemberId="a"
+      />,
+    )
+    const li = screen.getByText('Mira skickar dig').closest('li') as HTMLElement
+    expect(within(li).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
+    expect(screen.queryByText(/→/)).toBeNull()
+  })
+
+  it('says "Du skickar till <name>" for a transfer from the caller', () => {
+    renderWithProviders(
+      <SettlementSummaryCard
+        settlement={settlement}
+        memberNames={names}
+        monthName="december"
+        myMemberId="m"
+      />,
+    )
+    const li = screen.getByText('Du skickar till Alex').closest('li') as HTMLElement
+    expect(within(li).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
+  })
+
+  it('keeps the arrow for a transfer between two other members', () => {
+    renderWithProviders(
+      <SettlementSummaryCard
+        settlement={settlement}
+        memberNames={names}
+        monthName="december"
+        myMemberId="z"
+      />,
+    )
+    expect(screen.getByText('Mira → Alex')).toBeInTheDocument()
+  })
+
   it('says when nobody needs to send anything', () => {
     renderWithProviders(
       <SettlementSummaryCard

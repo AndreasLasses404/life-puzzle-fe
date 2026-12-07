@@ -31,10 +31,10 @@ type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
 
 export function MonthPage() {
   const { yearMonth = '' } = useParams()
-  const { id: householdId } = useCurrentHousehold()
+  const { id: householdId, memberId } = useCurrentHousehold()
   const ym = fromRouteParam(yearMonth)
   if (!ym) return <Navigate to={`../${toRouteParam(currentYearMonth())}`} relative="path" replace />
-  return <MonthView key={yearMonth} householdId={householdId} ym={ym} />
+  return <MonthView key={yearMonth} householdId={householdId} myMemberId={memberId} ym={ym} />
 }
 
 function ListSkeleton() {
@@ -47,7 +47,15 @@ function ListSkeleton() {
   )
 }
 
-function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) {
+function MonthView({
+  householdId,
+  myMemberId,
+  ym,
+}: {
+  householdId: string
+  myMemberId: string
+  ym: YearMonth
+}) {
   const lookup = useMonthByYearMonth(householdId, ym)
   const members = useMembers(householdId)
   const month = lookup.status === 'found' ? lookup.month : undefined
@@ -80,6 +88,7 @@ function MonthView({ householdId, ym }: { householdId: string; ym: YearMonth }) 
           members={members.data ?? []}
           memberNames={memberNameMap(members.data ?? [])}
           month={month}
+          myMemberId={myMemberId}
         />
       )}
       {month && !namesPending && (
@@ -100,11 +109,13 @@ function MonthContent({
   members,
   memberNames,
   month,
+  myMemberId,
 }: {
   householdId: string
   members: MemberResponse[]
   memberNames: Map<string, string>
   month: MonthDetailResponse
+  myMemberId: string
 }) {
   const [tab, setTab] = useState<TabValue>('utgifter')
   const [sheet, setSheet] = useState<{ initial: EntrySheetInitial; open: boolean } | null>(null)
@@ -131,6 +142,7 @@ function MonthContent({
       settlement={month.settlement}
       memberNames={memberNames}
       monthName={monthName(month.month)}
+      myMemberId={myMemberId}
     />
   )
 
@@ -169,6 +181,7 @@ function MonthContent({
               transfers={month.settlement.transfers}
               memberNames={memberNames}
               onOpen={() => setTab('avrakning')}
+              myMemberId={myMemberId}
             />
           </div>
         </div>

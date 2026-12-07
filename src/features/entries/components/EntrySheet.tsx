@@ -2,15 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import {
-  getLastChosenMember,
-  guessMyMemberId,
-  setLastChosenMember,
-} from '@/features/members/guessMyMemberId'
+import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
 import type { MemberResponse, MonthDetailResponse, MonthEntryResponse } from '@/shared/api/types'
 import { formatAmountForInput } from '@/shared/domain/money'
-import { useAuth } from '@/shared/auth/useAuth'
 import { errorMessage } from '@/shared/i18n/errorMessages'
 import {
   AlertDialog,
@@ -83,7 +78,7 @@ function EntryForm({
   onKindChange: (kind: EntryKind) => void
   onClose: () => void
 }) {
-  const { user } = useAuth()
+  const { memberId: myMemberId } = useCurrentHousehold()
   const entry = initial?.entry
   const [error, setError] = useState<unknown>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -94,10 +89,7 @@ function EntryForm({
 
   const participants = members.filter((m) => month.participantIds.includes(m.id))
   const defaultMemberId =
-    entry?.memberId ??
-    (user
-      ? guessMyMemberId(members, month.participantIds, user, getLastChosenMember(householdId))
-      : null)
+    entry?.memberId ?? (month.participantIds.includes(myMemberId) ? myMemberId : null)
 
   const { register, handleSubmit, setValue, control, formState } = useForm<
     EntryFormInput,
@@ -127,10 +119,7 @@ function EntryForm({
   function onSubmit(values: EntryFormValues) {
     setError(null)
     const callbacks = {
-      onSuccess: () => {
-        setLastChosenMember(householdId, values.memberId)
-        onClose()
-      },
+      onSuccess: onClose,
       onError: handleError,
     }
     if (entry) update.mutate({ ...values, entryId: entry.id }, callbacks)

@@ -1,14 +1,17 @@
 import type { TransferResponse } from '@/shared/api/types'
 import { formatSek } from '@/shared/domain/money'
 import { nameOf } from '@/features/members/memberNames'
+import { transferLabel } from '../transferLabel'
 
 interface Props {
   transfers: TransferResponse[]
   memberNames: Map<string, string>
   onOpen: () => void
+  /** The signed-in caller's member; their transfers read "X skickar dig" / "Du skickar till X". */
+  myMemberId?: string
 }
 
-export function TransferStrip({ transfers, memberNames, onOpen }: Props) {
+export function TransferStrip({ transfers, memberNames, onOpen, myMemberId }: Props) {
   return (
     <button
       type="button"
@@ -20,7 +23,7 @@ export function TransferStrip({ transfers, memberNames, onOpen }: Props) {
       ) : (
         transfers.map((t) => (
           <span key={`${t.fromMemberId}-${t.toMemberId}`} className="flex justify-between">
-            <span>{`${nameOf(memberNames, t.fromMemberId)} → ${nameOf(memberNames, t.toMemberId)}`}</span>
+            <span>{transferLabel(t, (id) => nameOf(memberNames, id), myMemberId)}</span>
             <span className="font-bold text-gold tabular-nums">{formatSek(t.amount)}</span>
           </span>
         ))

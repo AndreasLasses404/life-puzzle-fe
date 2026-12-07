@@ -78,16 +78,13 @@ describe('EntrySheet', () => {
     )
   })
 
-  it('with no guessable member nothing is pre-selected and submitting shows "Välj vem"', async () => {
+  it('when the caller is not a participant nothing is pre-selected and submitting shows "Välj vem"', async () => {
     const calls = captureRequest('post', 'expenses', 201, undefined)
-    renderWithProviders(null, {
-      routes: appRoutes,
-      route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
-      auth: { user: { uid: 'u2', email: 'k@example.com', displayName: 'Kalle' } },
+    mockHouseholdData({
+      months: [{ ...monthDec2026, participantIds: [ids.anna] }],
     })
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Ny utgift' })
+    const dialog = await openAddSheet()
+    expect(within(dialog).getByRole('radio', { name: 'Anna' })).not.toBeChecked()
     expect(within(dialog).queryByRole('radio', { checked: true, name: /Erik|Anna/ })).toBeNull()
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '100')
     await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Mat')
@@ -142,21 +139,16 @@ describe('EntrySheet', () => {
     expect(within(dialog).getByLabelText('Belopp')).toHaveValue('1240,50')
   })
 
-  it('opens and submits even when localStorage throws', async () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
-    const calls = captureRequest('post', 'expenses', 201, undefined)
+  it("pre-selects the caller (not the signed-in user's name) when adding", async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}`, () =>
+        HttpResponse.json({ ...household, memberId: ids.anna }),
+      ),
+    )
     const dialog = await openAddSheet()
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Erik' }))
-    await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
-    await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
-    await waitFor(() => expect(calls).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(dialog).getByRole('radio', { name: 'Anna' })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: 'Erik' })).not.toBeChecked()
   })
 
   it('Ta bort asks for confirmation, then DELETEs and closes', async () => {

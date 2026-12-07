@@ -45,11 +45,12 @@ describe('HomePage', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows the date, the household and its members', async () => {
+  it('greets the caller by name, with the household name as a muted line, and shows the date and members', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     mockGroceryData([])
     renderHome()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hemma' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hej Erik' })).toBeInTheDocument()
+    expect(screen.getByText('Hemma')).toBeInTheDocument()
     expect(screen.getByText('lördag 5 december')).toBeInTheDocument()
     expect(await screen.findByTitle('Erik')).toBeInTheDocument()
     expect(screen.getByTitle('Anna')).toBeInTheDocument()
@@ -74,7 +75,36 @@ describe('HomePage', () => {
     )
     renderHome()
     const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
-    expect(within(card).getByText('Anna → Erik')).toBeInTheDocument()
+    expect(within(card).getByText('Anna skickar dig')).toBeInTheDocument()
+  })
+
+  it('falls back to the household name as the heading when members fail to load', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}/members`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+    )
+    renderHome()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hemma' })).toBeInTheDocument()
+    await screen.findByRole('link', { name: /Alla behåller i december/ })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hemma')
+    expect(screen.queryByText(/^Hej /)).toBeNull()
+  })
+
+  it('falls back to the household name when the caller is not among the members', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    mockGroceryData([])
+    server.use(
+      http.get(`${API_BASE_URL}/api/households/${household.id}`, () =>
+        HttpResponse.json({ ...household, memberId: '99999999-9999-4999-8999-999999999999' }),
+      ),
+    )
+    renderHome()
+    await screen.findByTitle('Erik')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hemma')
+    expect(screen.queryByText(/^Hej /)).toBeNull()
   })
 
   it('reads the amounts in the summary link to screen readers', async () => {
