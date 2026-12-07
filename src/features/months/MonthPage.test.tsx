@@ -66,7 +66,7 @@ describe('MonthPage', () => {
     ).toEqual([`LönAnna${formatSek(35000)}`, `LönErik${formatSek(42000)}`])
     await userEvent.click(screen.getByRole('tab', { name: 'Avräkning' }))
     const settlement = screen.getByRole('tabpanel', { name: 'Avräkning' })
-    const erik = within(settlement).getByRole('group', { name: 'Erik' })
+    const erik = within(settlement).getByRole('group', { name: 'Dina pengar' })
     expect(within(erik).getByText('Inkomster').nextSibling).toHaveTextContent('42 000 kr')
     expect(within(erik).getByText('Utgifter').nextSibling).toHaveTextContent('12 900 kr')
     expect(within(erik).getByText('Till matkontot').nextSibling).toHaveTextContent('4 000 kr')
@@ -75,7 +75,10 @@ describe('MonthPage', () => {
       '26 340 kr',
     )
     expect(within(settlement).getByRole('group', { name: 'Anna' })).toBeInTheDocument()
-    expect(within(settlement).getByText('Anna → Erik')).toBeInTheDocument()
+    expect(within(settlement).queryByRole('group', { name: 'Erik' })).toBeNull()
+    const cards = within(settlement).getAllByRole('group')
+    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['Dina pengar', 'Anna'])
+    expect(within(settlement).getByText('Anna skickar dig')).toBeInTheDocument()
     expect(within(settlement).getByText('Till matkontot per person')).toBeInTheDocument()
   })
 
@@ -129,12 +132,12 @@ describe('MonthPage', () => {
 
     it('keeps the Avräkning tab and the transfer strip working', async () => {
       renderMonth()
-      await userEvent.click(await screen.findByRole('button', { name: /Anna → Erik/ }))
+      await userEvent.click(await screen.findByRole('button', { name: /Anna skickar dig/ }))
       expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute(
         'aria-selected',
         'true',
       )
-      expect(screen.getByRole('group', { name: 'Erik' })).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Dina pengar' })).toBeInTheDocument()
     })
   })
 
@@ -149,7 +152,7 @@ describe('MonthPage', () => {
   it('transfer strip shows the transfer; clicking it selects Avräkning', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     renderMonth()
-    const strip = await screen.findByRole('button', { name: /Anna → Erik/ })
+    const strip = await screen.findByRole('button', { name: /Anna skickar dig/ })
     expect(strip).toHaveTextContent('1 240 kr')
     await userEvent.click(strip)
     expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute('aria-selected', 'true')
@@ -158,7 +161,7 @@ describe('MonthPage', () => {
   it('pins the transfer strip just above the bottom bar', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     renderMonth()
-    const strip = await screen.findByRole('button', { name: /Anna → Erik/ })
+    const strip = await screen.findByRole('button', { name: /Anna skickar dig/ })
     const pinned = strip.closest('.fixed')
     expect(pinned).toHaveClass('bottom-(--bottom-nav-h)')
     // The bar's raised centre button sticks up 20px; the strip must end above it.

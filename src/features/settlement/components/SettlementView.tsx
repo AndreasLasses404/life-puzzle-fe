@@ -8,6 +8,8 @@ interface Props {
   memberNames: Map<string, string>
   /** Lower-case month name, e.g. "december". */
   monthName: string
+  /** The signed-in caller's member: their card comes first, headed "Dina pengar". */
+  myMemberId?: string
 }
 
 function Row({ label, value }: { label: string; value: number }) {
@@ -19,17 +21,24 @@ function Row({ label, value }: { label: string; value: number }) {
   )
 }
 
-/** The month's settlement: the summary card, then each member's figures. */
-export function SettlementView({ settlement, memberNames, monthName }: Props) {
+/** The month's settlement: the summary card, then each member's figures (the caller's first). */
+export function SettlementView({ settlement, memberNames, monthName, myMemberId }: Props) {
+  // Stable partition: the caller's card first, everyone else in their original order.
+  const members = [
+    ...settlement.members.filter((m) => m.memberId === myMemberId),
+    ...settlement.members.filter((m) => m.memberId !== myMemberId),
+  ]
   return (
     <div className="flex flex-col gap-3">
       <SettlementSummaryCard
         settlement={settlement}
         memberNames={memberNames}
         monthName={monthName}
+        myMemberId={myMemberId}
       />
-      {settlement.members.map((m) => {
-        const name = nameOf(memberNames, m.memberId, m.name)
+      {members.map((m) => {
+        const name =
+          m.memberId === myMemberId ? 'Dina pengar' : nameOf(memberNames, m.memberId, m.name)
         return (
           <section
             key={m.memberId}
