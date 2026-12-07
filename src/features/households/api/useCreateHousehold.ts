@@ -7,8 +7,8 @@ export function useCreateHousehold() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (name: string) =>
-      unwrap(await api.POST('/api/households', { body: { name } })),
+    mutationFn: async (body: { name: string; currency: string }) =>
+      unwrap(await api.POST('/api/households', { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: householdKeys.all }),
     meta: { silent: true },
   })

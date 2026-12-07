@@ -1,5 +1,5 @@
 import type { TransferResponse } from '@/shared/api/types'
-import { formatSek } from '@/shared/domain/money'
+import { useFormatMoney } from '@/features/households/useFormatMoney'
 import { nameOf } from '@/features/members/memberNames'
 import { transferLabel } from '../transferLabel'
 
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export function TransferStrip({ transfers, memberNames, onOpen, myMemberId }: Props) {
+  const formatMoney = useFormatMoney()
   return (
     <button
       type="button"
@@ -24,7 +25,7 @@ export function TransferStrip({ transfers, memberNames, onOpen, myMemberId }: Pr
         transfers.map((t) => (
           <span key={`${t.fromMemberId}-${t.toMemberId}`} className="flex justify-between">
             <span>{transferLabel(t, (id) => nameOf(memberNames, id), myMemberId)}</span>
-            <span className="font-bold text-gold tabular-nums">{formatSek(t.amount)}</span>
+            <span className="font-bold text-gold tabular-nums">{formatMoney(t.amount)}</span>
           </span>
         ))
       )}

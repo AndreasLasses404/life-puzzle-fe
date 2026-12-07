@@ -218,6 +218,72 @@ describe('SettingsPage', () => {
     expect(body).toEqual({ name: 'Nya hemmet' })
   })
 
+  it('owner sees the current currency in a "Valuta" select with the four options', async () => {
+    renderSettings()
+    const select = await screen.findByRole('combobox', { name: 'Valuta' })
+    expect(select).toHaveTextContent('SEK – svensk krona')
+    await userEvent.click(select)
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(options).toEqual([
+      'SEK – svensk krona',
+      'NOK – norsk krone',
+      'DKK – dansk krone',
+      'EUR – euro',
+    ])
+  })
+
+  it('shows an unknown household currency as an extra option labelled with its code', async () => {
+    server.use(http.get(base, () => HttpResponse.json({ ...household, currency: 'GBP' })))
+    renderSettings()
+    const select = await screen.findByRole('combobox', { name: 'Valuta' })
+    expect(select).toHaveTextContent('GBP')
+    await userEvent.click(select)
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(options).toEqual([
+      'SEK – svensk krona',
+      'NOK – norsk krone',
+      'DKK – dansk krone',
+      'EUR – euro',
+      'GBP',
+    ])
+  })
+
+  it('owner changes the currency (PUT { name, currency }) and the new currency is shown', async () => {
+    let body: unknown
+    server.use(
+      http.put(base, async ({ request }) => {
+        body = await request.json()
+        server.use(http.get(base, () => HttpResponse.json({ ...household, currency: 'EUR' })))
+        return HttpResponse.json({ ...household, currency: 'EUR' })
+      }),
+    )
+    renderSettings()
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Valuta' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'EUR – euro' }))
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('EUR – euro'),
+    )
+    expect(body).toEqual({ name: household.name, currency: 'EUR' })
+  })
+
+  it('shows the error and the saved currency again when changing the currency fails', async () => {
+    server.use(http.put(base, () => HttpResponse.json({ status: 500 }, { status: 500 })))
+    renderSettings()
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Valuta' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'NOK – norsk krone' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Något gick fel. Försök igen.')
+    expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('SEK – svensk krona')
+  })
+
+  it('member sees the currency as text and has no currency control', async () => {
+    server.use(http.get(base, () => HttpResponse.json({ ...household, role: 'Member' })))
+    renderSettings()
+    await screen.findByRole('list', { name: 'Medlemmar' })
+    expect(screen.getByText('Valuta')).toBeInTheDocument()
+    expect(screen.getByText('SEK')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Valuta' })).toBeNull()
+  })
+
   it('delete household requires typing the name, then DELETEs and navigates to /', async () => {
     const calls: string[] = []
     server.use(

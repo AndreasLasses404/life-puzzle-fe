@@ -2,20 +2,29 @@ import { describe, expect, it } from 'vitest'
 import {
   amountSchema,
   formatAmountForInput,
-  formatSek,
+  formatMoney,
   parseAmount,
   positiveAmountSchema,
 } from './money'
 
 const normalize = (s: string) => s.replace(/[\u00A0\u202F]/g, ' ')
 
-describe('formatSek', () => {
-  it('formats whole amounts without decimals', () => {
-    expect(normalize(formatSek(8000))).toBe('8 000 kr')
+describe('formatMoney', () => {
+  it('formats whole SEK amounts without decimals', () => {
+    expect(normalize(formatMoney(8000, 'SEK'))).toBe('8 000 kr')
   })
 
-  it('formats fractional amounts with two decimals', () => {
-    expect(normalize(formatSek(1240.5))).toBe('1 240,50 kr')
+  it('formats fractional SEK amounts with two decimals', () => {
+    expect(normalize(formatMoney(1240.5, 'SEK'))).toBe('1 240,50 kr')
+  })
+
+  it('formats in the given currency', () => {
+    expect(normalize(formatMoney(8000, 'EUR'))).toBe('8 000 €')
+  })
+
+  it('formats repeatedly with the same currency consistently (cached formatters)', () => {
+    expect(formatMoney(1240.5, 'EUR')).toBe(formatMoney(1240.5, 'EUR'))
+    expect(formatMoney(8000, 'EUR')).not.toBe(formatMoney(8000, 'SEK'))
   })
 })
 

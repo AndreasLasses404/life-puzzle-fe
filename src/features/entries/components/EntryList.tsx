@@ -1,5 +1,5 @@
 import type { MonthEntryResponse } from '@/shared/api/types'
-import { formatSek } from '@/shared/domain/money'
+import { useFormatMoney } from '@/features/households/useFormatMoney'
 import { nameOf } from '@/features/members/memberNames'
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export function EntryList({ entries, memberNames, emptyText, onSelect, canSelect }: Props) {
+  const formatMoney = useFormatMoney()
   if (entries.length === 0)
     return (
       <p className="rounded-[20px] bg-card px-[18px] py-4 text-muted-foreground">{emptyText}</p>
@@ -26,7 +27,7 @@ export function EntryList({ entries, memberNames, emptyText, onSelect, canSelect
             <span className="text-xs text-muted-foreground">
               {nameOf(memberNames, entry.memberId)}
             </span>
-            <span className="font-semibold tabular-nums">{formatSek(entry.amount)}</span>
+            <span className="font-semibold tabular-nums">{formatMoney(entry.amount)}</span>
           </>
         )
         return (

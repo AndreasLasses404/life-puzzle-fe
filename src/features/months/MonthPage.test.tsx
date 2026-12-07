@@ -2,7 +2,7 @@ import { getDefaultNormalizer, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
-import { formatSek } from '@/shared/domain/money'
+import { formatMoney } from '@/shared/domain/money'
 import { household, monthDec2026, monthDec2026Settled } from '@/test/msw/fixtures'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -35,7 +35,7 @@ describe('MonthPage', () => {
     expect(await screen.findByRole('heading', { name: 'december 2026' })).toBeInTheDocument()
     expect(
       await screen.findByRole('button', {
-        name: `Matbudget ${formatSek(8000)} · ${formatSek(4000)} per person`,
+        name: `Matbudget ${formatMoney(8000, 'SEK')} · ${formatMoney(4000, 'SEK')} per person`,
       }),
     ).toBeInTheDocument()
   })
@@ -47,9 +47,9 @@ describe('MonthPage', () => {
     expect(screen.getByRole('tab', { name: 'Utgifter' })).toHaveAttribute('aria-selected', 'true')
     const items = within(panel).getAllByRole('listitem')
     expect(items.map((i) => i.textContent)).toEqual([
-      `FörsäkringErik${formatSek(900)}`,
-      `ElAnna${formatSek(1240)}`,
-      `HyraErik${formatSek(12000)}`,
+      `FörsäkringErik${formatMoney(900, 'SEK')}`,
+      `ElAnna${formatMoney(1240, 'SEK')}`,
+      `HyraErik${formatMoney(12000, 'SEK')}`,
     ])
   })
 
@@ -63,7 +63,7 @@ describe('MonthPage', () => {
       within(incomes)
         .getAllByRole('listitem')
         .map((i) => i.textContent),
-    ).toEqual([`LönAnna${formatSek(35000)}`, `LönErik${formatSek(42000)}`])
+    ).toEqual([`LönAnna${formatMoney(35000, 'SEK')}`, `LönErik${formatMoney(42000, 'SEK')}`])
     await userEvent.click(screen.getByRole('tab', { name: 'Avräkning' }))
     const settlement = screen.getByRole('tabpanel', { name: 'Avräkning' })
     const erik = within(settlement).getByRole('group', { name: 'Dina pengar' })
@@ -124,7 +124,7 @@ describe('MonthPage', () => {
 
     it('renders the food budget line as plain text', async () => {
       renderMonth()
-      const text = `Matbudget ${formatSek(8000)} · ${formatSek(4000)} per person`
+      const text = `Matbudget ${formatMoney(8000, 'SEK')} · ${formatMoney(4000, 'SEK')} per person`
       const keepSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
       expect(await screen.findByText(text, keepSpaces)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: text })).not.toBeInTheDocument()

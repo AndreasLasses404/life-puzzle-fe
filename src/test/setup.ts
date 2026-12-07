@@ -32,6 +32,9 @@ Element.prototype.setPointerCapture ??= () => undefined
 Element.prototype.releasePointerCapture ??= () => undefined
 Element.prototype.hasPointerCapture ??= () => false
 
+// Radix Select scrolls the highlighted option into view, which jsdom does not implement.
+Element.prototype.scrollIntoView ??= () => undefined
+
 // vaul injects keyframe animations and Radix waits for an animationend jsdom never fires,
 // so a closed drawer would stay mounted. Disable them for tests.
 const noAnimations = document.createElement('style')

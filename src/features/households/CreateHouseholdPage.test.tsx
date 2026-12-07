@@ -46,8 +46,28 @@ describe('CreateHouseholdPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Skapa hushåll' }))
 
     expect(await screen.findByText(`/hushall/${household.id}`)).toBeInTheDocument()
-    expect(body).toEqual({ name: 'Hemma' })
+    expect(body).toEqual({ name: 'Hemma', currency: 'SEK' })
     expect(localStorage.getItem('lp.lastHouseholdId')).toBe(household.id)
+  })
+
+  it('has a "Valuta" select with SEK preselected and sends the chosen currency', async () => {
+    let body: unknown
+    server.use(
+      http.post(`${API_BASE_URL}/api/households`, async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json(household, { status: 201 })
+      }),
+    )
+    renderPage()
+    const select = screen.getByRole('combobox', { name: 'Valuta' })
+    expect(select).toHaveTextContent('SEK – svensk krona')
+    await userEvent.type(screen.getByLabelText('Namnge ditt hushåll'), 'Hemma')
+    await userEvent.click(select)
+    await userEvent.click(await screen.findByRole('option', { name: 'EUR – euro' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Skapa hushåll' }))
+
+    expect(await screen.findByText(`/hushall/${household.id}`)).toBeInTheDocument()
+    expect(body).toEqual({ name: 'Hemma', currency: 'EUR' })
   })
 
   it('shows "Du har inte blivit inbjuden till något hushåll än." and hides the form on 403 Household.CreationNotAllowed', async () => {
