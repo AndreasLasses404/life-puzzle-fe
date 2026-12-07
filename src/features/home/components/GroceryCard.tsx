@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom'
+import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
+import { useMembers } from '@/features/members/api/useMembers'
 import { useGroceryList, useGroceryLists } from '@/features/grocery-lists/api/useGroceryLists'
 import { partitionItems } from '@/features/grocery-lists/domain/groceryCache'
 import { getLastGroceryListId, pickDefaultList } from '@/features/grocery-lists/lastGroceryList'
@@ -10,6 +12,8 @@ import { cardTitle, smallCard } from './cardStyles'
 
 /** Items left in the last used (else newest) grocery list. Not live: refreshes like any query. */
 export function GroceryCard({ householdId }: { householdId: string }) {
+  const { memberId } = useCurrentHousehold()
+  const members = useMembers(householdId)
   const lists = useGroceryLists(householdId)
   const picked = lists.data
     ? pickDefaultList(lists.data, getLastGroceryListId(householdId))
@@ -33,6 +37,13 @@ export function GroceryCard({ householdId }: { householdId: string }) {
       </Link>
     )
 
+  const shopperId = picked.shopperMemberId ?? null
+  const shopperName =
+    shopperId === null
+      ? undefined
+      : shopperId === memberId
+        ? 'Du'
+        : members.data?.find((m) => m.id === shopperId)?.name
   const items = list.data?.items
   const { toBuy, checked } = partitionItems(items ?? [])
   const total = items?.length ?? 0
@@ -57,6 +68,9 @@ export function GroceryCard({ householdId }: { householdId: string }) {
           </span>
         </>
       )}
+      {shopperName ? (
+        <span className="text-xs text-muted-foreground">{`${shopperName} handlar`}</span>
+      ) : null}
     </Link>
   )
 }

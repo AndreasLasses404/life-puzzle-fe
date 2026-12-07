@@ -79,6 +79,20 @@ describe('list reducers', () => {
     expect(applyListToDetail(d, renamed)).toMatchObject({ name: 'Willys', items: [] })
     expect(applyListToDetail(d, list('other', d.createdAtUtc))).toBe(d)
   })
+
+  it('applyListToDetail sets and clears the shopper', () => {
+    const d = detail([])
+    const withShopper = applyListToDetail(d, {
+      ...list('l1', d.createdAtUtc),
+      shopperMemberId: 'm1',
+    })
+    expect(withShopper?.shopperMemberId).toBe('m1')
+    const cleared = applyListToDetail(withShopper, {
+      ...list('l1', d.createdAtUtc),
+      shopperMemberId: null,
+    })
+    expect(cleared?.shopperMemberId).toBeNull()
+  })
 })
 
 describe('item reducers', () => {

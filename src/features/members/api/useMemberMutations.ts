@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { groceryListKeys } from '@/features/grocery-lists/api/groceryListKeys'
 import { unwrap } from '@/shared/api/apiError'
 import { useApi } from '@/shared/api/useApi'
 import { memberKeys } from './memberKeys'
@@ -48,6 +49,8 @@ export function useDeleteMember(householdId: string) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: memberKeys.list(householdId) })
+      // Deleting a member clears their shopper without a realtime event.
+      void queryClient.invalidateQueries({ queryKey: groceryListKeys.all(householdId) })
       toast.success('Medlemmen togs bort')
     },
   })
