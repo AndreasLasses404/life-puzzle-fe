@@ -26,6 +26,28 @@ export function useRenameHousehold(householdId: string) {
   })
 }
 
+/** Changes the household's currency; the name is required by the PUT, so it is sent unchanged. */
+export function useChangeHouseholdCurrency(householdId: string, name: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (currency: string) =>
+      unwrap(
+        await api.PUT('/api/households/{householdId}', {
+          params: { path: { householdId } },
+          body: { name, currency },
+        }),
+      ),
+    // Every amount in the app is formatted in the household's currency.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: householdKeys.detail(householdId) }),
+        queryClient.invalidateQueries({ queryKey: householdKeys.list() }),
+      ]),
+  })
+}
+
 export function useDeleteHousehold(householdId: string) {
   const api = useApi()
   const queryClient = useQueryClient()

@@ -5,7 +5,7 @@ import { appRoutes } from '@/app/router'
 import { setLastGroceryListId } from '@/features/grocery-lists/lastGroceryList'
 import { newListSearch } from '@/features/grocery-lists/newListParam'
 import type { GroceryListDetailResponse } from '@/shared/api/types'
-import { formatSek } from '@/shared/domain/money'
+import { formatMoney } from '@/shared/domain/money'
 import { paths } from '@/shared/routes/paths'
 import {
   API_BASE_URL,
@@ -22,7 +22,7 @@ import { mockHouseholdData } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
-/** formatSek uses non-breaking spaces; keep them when matching. */
+/** formatMoney uses non-breaking spaces; keep them when matching. */
 const keepSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
 
 const items = (total: number, checked: number) =>
@@ -64,7 +64,7 @@ describe('HomePage', () => {
     renderHome()
     const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
     expect(card).toHaveAttribute('href', paths.economyMonth(household.id, '2026-12'))
-    expect(within(card).getByText(formatSek(27430), keepSpaces)).toBeInTheDocument()
+    expect(within(card).getByText(formatMoney(27430, 'SEK'), keepSpaces)).toBeInTheDocument()
   })
 
   it('shows the month status on the summary card', async () => {
@@ -122,7 +122,7 @@ describe('HomePage', () => {
     mockGroceryData([])
     renderHome()
     const card = await screen.findByRole('link', { name: /Alla behåller i december/ })
-    expect(card).toHaveAccessibleName(expect.stringContaining(formatSek(1240)))
+    expect(card).toHaveAccessibleName(expect.stringContaining(formatMoney(1240, 'SEK')))
   })
 
   it('says when the month is not created', async () => {
@@ -186,9 +186,9 @@ describe('HomePage', () => {
     mockGroceryData([])
     renderHome()
     const card = await screen.findByRole('link', { name: /Matkonto/ })
-    expect(within(card).getByText(formatSek(8000), keepSpaces)).toBeInTheDocument()
+    expect(within(card).getByText(formatMoney(8000, 'SEK'), keepSpaces)).toBeInTheDocument()
     expect(
-      within(card).getByText(`per månad · ${formatSek(4000)} var`, keepSpaces),
+      within(card).getByText(`per månad · ${formatMoney(4000, 'SEK')} var`, keepSpaces),
     ).toBeInTheDocument()
   })
 

@@ -1,20 +1,37 @@
 import { z } from 'zod'
 
-const wholeFormatter = new Intl.NumberFormat('sv-SE', {
-  style: 'currency',
-  currency: 'SEK',
-  maximumFractionDigits: 0,
-})
+interface MoneyFormatters {
+  whole: Intl.NumberFormat
+  decimal: Intl.NumberFormat
+}
 
-const decimalFormatter = new Intl.NumberFormat('sv-SE', {
-  style: 'currency',
-  currency: 'SEK',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
+const formattersByCurrency = new Map<string, MoneyFormatters>()
 
-export function formatSek(amount: number): string {
-  return Number.isInteger(amount) ? wholeFormatter.format(amount) : decimalFormatter.format(amount)
+function formattersFor(currency: string): MoneyFormatters {
+  let formatters = formattersByCurrency.get(currency)
+  if (!formatters) {
+    formatters = {
+      whole: new Intl.NumberFormat('sv-SE', {
+        style: 'currency',
+        currency,
+        maximumFractionDigits: 0,
+      }),
+      decimal: new Intl.NumberFormat('sv-SE', {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    }
+    formattersByCurrency.set(currency, formatters)
+  }
+  return formatters
+}
+
+/** Formats an amount in the given ISO 4217 currency, e.g. "8 000 kr" or "1 240,50 €". */
+export function formatMoney(amount: number, currency: string): string {
+  const { whole, decimal } = formattersFor(currency)
+  return Number.isInteger(amount) ? whole.format(amount) : decimal.format(amount)
 }
 
 /** Editable text for an amount input: "8000" or "8000,50" (parseAmount accepts both). */

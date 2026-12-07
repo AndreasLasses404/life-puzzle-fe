@@ -1,5 +1,5 @@
 import type { SettlementResponse } from '@/shared/api/types'
-import { formatSek } from '@/shared/domain/money'
+import { useFormatMoney } from '@/features/households/useFormatMoney'
 import { nameOf } from '@/features/members/memberNames'
 import { SettlementSummaryCard } from './SettlementSummaryCard'
 
@@ -13,10 +13,11 @@ interface Props {
 }
 
 function Row({ label, value }: { label: string; value: number }) {
+  const formatMoney = useFormatMoney()
   return (
     <div className="flex justify-between text-sm">
       <dt>{label}</dt>
-      <dd className="font-semibold tabular-nums">{formatSek(value)}</dd>
+      <dd className="font-semibold tabular-nums">{formatMoney(value)}</dd>
     </div>
   )
 }

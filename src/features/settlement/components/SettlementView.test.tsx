@@ -1,6 +1,9 @@
 import { screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
+import { CurrentHouseholdContext } from '@/features/households/CurrentHouseholdContext'
 import type { SettlementResponse } from '@/shared/api/types'
+import { household } from '@/test/msw/fixtures'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { SettlementView } from './SettlementView'
 
@@ -27,9 +30,17 @@ const names = new Map([
 
 const cardLabels = () => screen.getAllByRole('group').map((c) => c.getAttribute('aria-label'))
 
+function render(ui: ReactElement, currentHousehold = household) {
+  return renderWithProviders(
+    <CurrentHouseholdContext.Provider value={currentHousehold}>
+      {ui}
+    </CurrentHouseholdContext.Provider>,
+  )
+}
+
 describe('SettlementView', () => {
   it('shows the caller\'s card first as "Dina pengar", others keep name and order', () => {
-    renderWithProviders(
+    render(
       <SettlementView
         settlement={settlement}
         memberNames={names}
@@ -44,10 +55,17 @@ describe('SettlementView', () => {
   })
 
   it('keeps names and order without a caller', () => {
-    renderWithProviders(
-      <SettlementView settlement={settlement} memberNames={names} monthName="december" />,
-    )
+    render(<SettlementView settlement={settlement} memberNames={names} monthName="december" />)
     expect(cardLabels()).toEqual(['Alex', 'Mira', 'Kim'])
     expect(screen.getByText('Mira → Alex')).toBeInTheDocument()
+  })
+
+  it('shows amounts in the household currency (EUR shows € and no kr)', () => {
+    render(<SettlementView settlement={settlement} memberNames={names} monthName="december" />, {
+      ...household,
+      currency: 'EUR',
+    })
+    expect(screen.getAllByText(/€/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/kr/)).toBeNull()
   })
 })

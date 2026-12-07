@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, ShoppingCart } from 'lucide-react'
 import { nameOf } from '@/features/members/memberNames'
 import type { SettlementResponse } from '@/shared/api/types'
-import { formatSek } from '@/shared/domain/money'
+import { useFormatMoney } from '@/features/households/useFormatMoney'
 import { equalLeftOver } from '../domain/equalLeftOver'
 import { transferLabel } from '../transferLabel'
 
@@ -31,6 +31,7 @@ export function SettlementSummaryCard({
   myMemberId,
   statusLabel,
 }: Props) {
+  const formatMoney = useFormatMoney()
   const keeps = equalLeftOver(settlement)
   // The settlement carries each member's name, so transfers read right even before (or without) the members list.
   const name = (id: string) =>
@@ -49,7 +50,7 @@ export function SettlementSummaryCard({
       )}
       {keeps !== null && (
         <p className="mt-1 text-[30px] font-extrabold tracking-tight tabular-nums">
-          {formatSek(keeps)}
+          {formatMoney(keeps)}
         </p>
       )}
       <ul className="mt-3.5 flex flex-col gap-2">
@@ -98,11 +99,12 @@ function Row({
   amount?: number
   children?: ReactNode
 }) {
+  const formatMoney = useFormatMoney()
   return (
     <li className="flex items-center gap-2.5 rounded-xl bg-hero-inset px-3 py-2.5 text-sm">
       {icon}
       <span className="flex-1">{label ?? children}</span>
-      {amount !== undefined && <b className="text-gold tabular-nums">{formatSek(amount)}</b>}
+      {amount !== undefined && <b className="text-gold tabular-nums">{formatMoney(amount)}</b>}
     </li>
   )
 }

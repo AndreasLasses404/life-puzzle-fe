@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
+import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/shared/api/apiError'
 import { errorMessage } from '@/shared/i18n/errorMessages'
@@ -10,8 +11,13 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { useCreateHousehold } from './api/useCreateHousehold'
+import { CurrencySelect } from './components/CurrencySelect'
+import { DEFAULT_CURRENCY } from './currencies'
 import { setLastHouseholdId } from './lastHousehold'
-import { nameSchema, type NameFormValues } from './nameSchema'
+import { nameSchema } from './nameSchema'
+
+const createSchema = nameSchema.extend({ currency: z.string().min(1) })
+type CreateFormValues = z.infer<typeof createSchema>
 
 const NOT_INVITED = errorMessage(
   new ApiError({ status: 403, errorCode: 'Household.CreationNotAllowed' }),
@@ -23,21 +29,28 @@ export function CreateHouseholdPage() {
   const [serverError, setServerError] = useState<unknown>(null)
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
-  } = useForm<NameFormValues>({ resolver: zodResolver(nameSchema), defaultValues: { name: '' } })
+  } = useForm<CreateFormValues>({
+    resolver: zodResolver(createSchema),
+    defaultValues: { name: '', currency: DEFAULT_CURRENCY },
+  })
 
   const forbidden = serverError instanceof ApiError && serverError.status === 403
 
-  function onSubmit({ name }: NameFormValues) {
+  function onSubmit({ name, currency }: CreateFormValues) {
     setServerError(null)
-    create.mutate(name, {
-      onSuccess: (created) => {
-        setLastHouseholdId(created.id)
-        void navigate(paths.household(created.id))
+    create.mutate(
+      { name, currency },
+      {
+        onSuccess: (created) => {
+          setLastHouseholdId(created.id)
+          void navigate(paths.household(created.id))
+        },
+        onError: setServerError,
       },
-      onError: setServerError,
-    })
+    )
   }
 
   return (
@@ -60,6 +73,18 @@ export function CreateHouseholdPage() {
             />
             {errors.name && <p className="text-destructive text-sm">{errors.name.message}</p>}
           </div>
+          <Controller
+            control={control}
+            name="currency"
+            render={({ field }) => (
+              <CurrencySelect
+                id="household-currency"
+                className="flex flex-col gap-2"
+                value={field.value}
+                onValueChange={field.onChange}
+              />
+            )}
+          />
           <Button type="submit" disabled={create.isPending}>
             Skapa hushåll
           </Button>

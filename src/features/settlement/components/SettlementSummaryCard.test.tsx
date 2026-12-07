@@ -1,11 +1,14 @@
 import { getDefaultNormalizer, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
+import { CurrentHouseholdContext } from '@/features/households/CurrentHouseholdContext'
 import type { SettlementResponse } from '@/shared/api/types'
-import { formatSek } from '@/shared/domain/money'
+import { formatMoney } from '@/shared/domain/money'
+import { household } from '@/test/msw/fixtures'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { SettlementSummaryCard } from './SettlementSummaryCard'
 
-/** formatSek uses non-breaking spaces; keep them when matching. */
+/** formatMoney uses non-breaking spaces; keep them when matching. */
 const keepSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
 
 const member = (memberId: string, name: string) => ({
@@ -28,22 +31,44 @@ const names = new Map([
   ['m', 'Mira'],
 ])
 
+function render(ui: ReactElement, currentHousehold = household) {
+  return renderWithProviders(
+    <CurrentHouseholdContext.Provider value={currentHousehold}>
+      {ui}
+    </CurrentHouseholdContext.Provider>,
+  )
+}
+
 describe('SettlementSummaryCard', () => {
   it('shows what everyone keeps, the transfers and the food share', () => {
-    renderWithProviders(
+    render(
       <SettlementSummaryCard settlement={settlement} memberNames={names} monthName="december" />,
     )
     expect(screen.getByText('Alla behåller i december')).toBeInTheDocument()
-    expect(screen.getByText(formatSek(13760), keepSpaces)).toBeInTheDocument()
+    expect(screen.getByText(formatMoney(13760, 'SEK'), keepSpaces)).toBeInTheDocument()
     const row = (label: string) => screen.getByText(label).closest('li') as HTMLElement
-    expect(within(row('Mira → Alex')).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
     expect(
-      within(row('Till matkontot per person')).getByText(formatSek(3000), keepSpaces),
+      within(row('Mira → Alex')).getByText(formatMoney(3485, 'SEK'), keepSpaces),
+    ).toBeInTheDocument()
+    expect(
+      within(row('Till matkontot per person')).getByText(formatMoney(3000, 'SEK'), keepSpaces),
     ).toBeInTheDocument()
   })
 
+  it('formats every amount in the household currency (EUR shows € and no kr)', () => {
+    render(
+      <SettlementSummaryCard settlement={settlement} memberNames={names} monthName="december" />,
+      { ...household, currency: 'EUR' },
+    )
+    expect(screen.getByText(formatMoney(13760, 'EUR'), keepSpaces)).toBeInTheDocument()
+    const row = (label: string) => screen.getByText(label).closest('li') as HTMLElement
+    expect(within(row('Mira → Alex')).getByText(/€/)).toBeInTheDocument()
+    expect(within(row('Till matkontot per person')).getByText(/€/)).toBeInTheDocument()
+    expect(screen.queryByText(/kr/)).toBeNull()
+  })
+
   it('says "<name> skickar dig" for a transfer to the caller', () => {
-    renderWithProviders(
+    render(
       <SettlementSummaryCard
         settlement={settlement}
         memberNames={names}
@@ -52,12 +77,12 @@ describe('SettlementSummaryCard', () => {
       />,
     )
     const li = screen.getByText('Mira skickar dig').closest('li') as HTMLElement
-    expect(within(li).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
+    expect(within(li).getByText(formatMoney(3485, 'SEK'), keepSpaces)).toBeInTheDocument()
     expect(screen.queryByText(/→/)).toBeNull()
   })
 
   it('says "Du skickar till <name>" for a transfer from the caller', () => {
-    renderWithProviders(
+    render(
       <SettlementSummaryCard
         settlement={settlement}
         memberNames={names}
@@ -66,11 +91,11 @@ describe('SettlementSummaryCard', () => {
       />,
     )
     const li = screen.getByText('Du skickar till Alex').closest('li') as HTMLElement
-    expect(within(li).getByText(formatSek(3485), keepSpaces)).toBeInTheDocument()
+    expect(within(li).getByText(formatMoney(3485, 'SEK'), keepSpaces)).toBeInTheDocument()
   })
 
   it('keeps the arrow for a transfer between two other members', () => {
-    renderWithProviders(
+    render(
       <SettlementSummaryCard
         settlement={settlement}
         memberNames={names}
@@ -82,23 +107,25 @@ describe('SettlementSummaryCard', () => {
   })
 
   it('shows the status pill only when given a statusLabel', () => {
-    const { rerender } = renderWithProviders(
+    const { rerender } = render(
       <SettlementSummaryCard settlement={settlement} memberNames={names} monthName="december" />,
     )
     expect(screen.queryByText('Öppen')).not.toBeInTheDocument()
     rerender(
-      <SettlementSummaryCard
-        settlement={settlement}
-        memberNames={names}
-        monthName="december"
-        statusLabel="Öppen"
-      />,
+      <CurrentHouseholdContext.Provider value={household}>
+        <SettlementSummaryCard
+          settlement={settlement}
+          memberNames={names}
+          monthName="december"
+          statusLabel="Öppen"
+        />
+      </CurrentHouseholdContext.Provider>,
     )
     expect(screen.getByText('Öppen')).toBeInTheDocument()
   })
 
   it('says when nobody needs to send anything', () => {
-    renderWithProviders(
+    render(
       <SettlementSummaryCard
         settlement={{ ...settlement, transfers: [] }}
         memberNames={names}
@@ -110,7 +137,7 @@ describe('SettlementSummaryCard', () => {
   })
 
   it('is a link when given a target', () => {
-    renderWithProviders(
+    render(
       <SettlementSummaryCard
         settlement={settlement}
         memberNames={names}
