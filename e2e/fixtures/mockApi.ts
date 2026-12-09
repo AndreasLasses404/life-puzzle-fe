@@ -56,6 +56,8 @@ export async function mockApi(target: Page) {
       if (pathname === base) return json(route, household)
       if (pathname === `${base}/members`) return json(route, page([ownerMember, partnerMember]))
       if (pathname === `${base}/months`) return json(route, page(months))
+      // Home's "Behöver åtgärd" card: an empty pantry keeps it hidden.
+      if (pathname === `${base}/pantry-items`) return json(route, page([]))
       const found = months.find((m) => pathname === `${base}/months/${m.id}`)
       if (found) return json(route, found)
     }

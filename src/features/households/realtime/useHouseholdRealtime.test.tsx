@@ -2,7 +2,11 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse, delay } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
-import type { GroceryListDetailResponse, GroceryListResponse } from '@/shared/api/types'
+import type {
+  GroceryListDetailResponse,
+  GroceryListResponse,
+  PantryItemResponse,
+} from '@/shared/api/types'
 import { createFakeHouseholdHub, type FakeHouseholdHub } from '@/test/fakeHouseholdHub'
 import {
   API_BASE_URL,
@@ -12,12 +16,15 @@ import {
   groceryListIcaDetail,
   groceryListSystemet,
   ids,
+  pantryMilk,
+  pantryPasta,
 } from '@/test/msw/fixtures'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { groceryListKeys } from '@/features/grocery-lists/api/groceryListKeys'
 import { useUpdateGroceryItem } from '@/features/grocery-lists/api/useGroceryItemMutations'
 import { useGroceryList } from '@/features/grocery-lists/api/useGroceryLists'
+import { pantryKeys } from '@/features/pantry/api/pantryKeys'
 import { useHouseholdRealtime } from './useHouseholdRealtime'
 
 const base = `${API_BASE_URL}/api/households/${ids.household}/grocery-lists`
@@ -209,6 +216,40 @@ describe('useHouseholdRealtime', () => {
     await connected()
     expect(hub.joined).toEqual([ids.household, ids.household])
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true)
+  })
+
+  it('refetches the pantry queries after every connect and reconnect', async () => {
+    const { hub, queryClient } = setup()
+    const listKey = pantryKeys.list(ids.household)
+    const attentionKey = pantryKeys.needsAttention(ids.household)
+    const invalidated = () =>
+      [listKey, attentionKey].map((key) => queryClient.getQueryState(key)?.isInvalidated)
+    const fresh = () => {
+      queryClient.setQueryData(listKey, [])
+      queryClient.setQueryData(attentionKey, { items: [], totalCount: 0 })
+      expect(invalidated()).toEqual([false, false])
+    }
+    // Data that is cached before the connection is up is invalidated by the first connect.
+    fresh()
+    await connected()
+    expect(invalidated()).toEqual([true, true])
+    act(() => hub.simulateReconnecting())
+    fresh()
+    act(() => hub.simulateReconnected())
+    await waitFor(() => expect(invalidated()).toEqual([true, true]))
+  })
+
+  it('applies pantry events through the one connection', async () => {
+    const { hub, queryClient } = setup()
+    await connected()
+    queryClient.setQueryData(pantryKeys.list(ids.household), [pantryPasta])
+    act(() => hub.emit('PantryItemCreated', pantryMilk))
+    expect(
+      queryClient
+        .getQueryData<PantryItemResponse[]>(pantryKeys.list(ids.household))
+        ?.map((i) => i.name),
+    ).toEqual(['Mjölk', 'Pasta'])
+    expect(hub.starts).toBe(1)
   })
 
   it('restarts with back-off after close', async () => {

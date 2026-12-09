@@ -1,4 +1,5 @@
-import { getDefaultNormalizer, screen, within } from '@testing-library/react'
+import { getDefaultNormalizer, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
@@ -16,8 +17,10 @@ import {
   ids,
   monthDec2026,
   monthDec2026Settled,
+  pantryPasta,
 } from '@/test/msw/fixtures'
 import { mockGroceryData } from '@/test/msw/groceryHandlers'
+import { mockPantryData } from '@/test/msw/pantryHandlers'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -204,5 +207,100 @@ describe('HomePage', () => {
     expect(
       await screen.findByRole('link', { name: /Alla behåller i december/ }),
     ).toBeInTheDocument()
+  })
+
+  describe('Behöver åtgärd', () => {
+    const attention = (name: string, overrides = {}) => ({
+      ...pantryPasta,
+      id: `cccccccc-cccc-4ccc-8ccc-${name.padEnd(12, '0').slice(0, 12)}`,
+      name,
+      ...overrides,
+    })
+    const soon = (name: string, daysUntilExpiry: number) =>
+      attention(name, { isExpiringSoon: true, daysUntilExpiry })
+    const low = (name: string) => attention(name, { isLowStock: true })
+
+    it('shows the count and up to three rows: expiring first, then low stock', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      mockPantryData([
+        low('Ärtor'),
+        soon('Grädde', 2),
+        low('Pasta'),
+        soon('Yoghurt', -1),
+        soon('Mjölk', 0),
+      ])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Behöver åtgärd/ })
+      expect(card).toHaveAttribute('href', paths.pantry(household.id))
+      expect(within(card).getByText('5')).toBeInTheDocument()
+      const rows = within(card).getAllByRole('listitem')
+      expect(rows.map((r) => r.textContent)).toEqual([
+        'YoghurtUtgånget',
+        'MjölkSnart utgånget',
+        'GräddeSnart utgånget',
+      ])
+    })
+
+    it('shows the low-stock badge on rows that are only running low', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      mockPantryData([low('Ärtor')])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Behöver åtgärd/ })
+      expect(within(card).getByText('Ärtor')).toBeInTheDocument()
+      expect(within(card).getByText('Lite kvar')).toBeInTheDocument()
+    })
+
+    it('uses the total count of the server, not the rows it got', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      server.use(
+        http.get(`${API_BASE_URL}/api/households/${household.id}/pantry-items`, ({ request }) => {
+          expect(new URL(request.url).searchParams.get('needsAttention')).toBe('true')
+          return HttpResponse.json({
+            items: [soon('Mjölk', 1)],
+            page: 1,
+            pageSize: 100,
+            totalCount: 12,
+            totalPages: 1,
+          })
+        }),
+      )
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Behöver åtgärd/ })
+      expect(within(card).getByText('12')).toBeInTheDocument()
+    })
+
+    it('is hidden when nothing needs attention', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      mockPantryData([attention('Pasta')])
+      const answered = new Promise<void>((resolve) =>
+        server.events.on('response:mocked', ({ request }) => {
+          if (request.url.includes('needsAttention=true')) resolve()
+        }),
+      )
+      renderHome()
+      await screen.findByRole('link', { name: /Matkonto/ })
+      await answered
+      await waitFor(() => expect(document.querySelector('[data-slot="skeleton"]')).toBeNull())
+      expect(screen.queryByText('Behöver åtgärd')).toBeNull()
+    })
+
+    it('shows an error with retry like the other cards', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      server.use(
+        http.get(`${API_BASE_URL}/api/households/${household.id}/pantry-items`, () =>
+          HttpResponse.json({ status: 500 }, { status: 500 }),
+        ),
+      )
+      renderHome()
+      expect(await screen.findByText('Behöver åtgärd')).toBeInTheDocument()
+      mockPantryData([soon('Mjölk', 1)])
+      await userEvent.click(await screen.findByRole('button', { name: 'Försök igen' }))
+      expect(await screen.findByRole('link', { name: /Behöver åtgärd/ })).toBeInTheDocument()
+    })
   })
 })
