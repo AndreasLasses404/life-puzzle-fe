@@ -19,4 +19,8 @@ describe('paths', () => {
     expect(paths.groceryLists('h1')).toBe('/hushall/h1/inkopslistor')
     expect(paths.groceryList('h1', 'l1')).toBe('/hushall/h1/inkopslistor/l1')
   })
+
+  it('builds the schedule URL', () => {
+    expect(paths.schedule('h1')).toBe('/hushall/h1/schema')
+  })
 })

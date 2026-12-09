@@ -19,6 +19,8 @@ export function mockHouseholdData({
     http.get(`${base}/${household.id}/members`, () =>
       HttpResponse.json(page([ownerMember, partnerMember])),
     ),
+    // Home lists today's schedule: an empty one unless a test calls `mockScheduleData`.
+    http.get(`${base}/${household.id}/schedule-events`, () => HttpResponse.json(page([]))),
     http.get(`${base}/${household.id}/months`, () => HttpResponse.json(page(months))),
     http.get(`${base}/${household.id}/months/:monthId`, ({ params }) => {
       const found = months.find((m) => m.id === params.monthId)
