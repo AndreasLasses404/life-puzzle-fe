@@ -39,11 +39,17 @@ export const householdSections: readonly HouseholdSection[] = [
     subtitle: 'Det ni behöver handla',
     tone: 'gold',
   },
+  {
+    label: 'Skafferi',
+    icon: Package,
+    to: paths.pantry,
+    subtitle: 'Vad ni har hemma',
+    tone: 'blue',
+  },
 ]
 
 /** Announced in the features sheet, not yet reachable. */
 export const comingSoonSections: readonly { label: string; icon: ComponentType<LucideProps> }[] = [
-  { label: 'Skafferi', icon: Package },
   { label: 'Schema', icon: CalendarDays },
   { label: 'Matsedel', icon: CookingPot },
   { label: 'Sysslor', icon: Check },

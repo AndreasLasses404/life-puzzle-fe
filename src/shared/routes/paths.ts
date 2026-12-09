@@ -16,4 +16,6 @@ export const paths = {
   /** Grocery lists section root: redirects to the last used or newest list. */
   groceryLists,
   groceryList: (householdId: string, listId: string) => `${groceryLists(householdId)}/${listId}`,
+  /** Pantry (Skafferi) section. */
+  pantry: (householdId: string) => `${household(householdId)}/skafferi`,
 }

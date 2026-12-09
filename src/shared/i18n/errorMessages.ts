@@ -30,6 +30,9 @@ export const errorMessagesByCode: Record<string, string> = {
   'GroceryList.NotFound': 'Listan hittades inte.',
   'GroceryItem.NotFound': 'Varan hittades inte.',
   'GroceryList.Full': 'Listan är full (max 500 varor).',
+  'PantryItem.NotFound': 'Varan hittades inte.',
+  'PantryItem.UnknownStoragePlace': 'Okänd förvaringsplats. Välj kyl, frys eller skåp.',
+  'PantryItem.ChangedConcurrently': 'Någon annan ändrade varan samtidigt. Försök igen.',
 }
 
 export function errorMessage(error: unknown): string {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { groceryListKeys } from '@/features/grocery-lists/api/groceryListKeys'
 import { registerGroceryEventHandlers } from '@/features/grocery-lists/realtime/groceryEventHandlers'
+import { pantryKeys } from '@/features/pantry/api/pantryKeys'
+import { registerPantryEventHandlers } from '@/features/pantry/realtime/pantryEventHandlers'
 import { JoinRejectedError } from '@/shared/realtime/householdHub'
 import { useHouseholdHubFactory } from '@/shared/realtime/householdHubContext'
 
@@ -31,6 +33,7 @@ export function useHouseholdRealtime(householdId: string): HouseholdRealtimeStat
     let retryTimer: ReturnType<typeof setTimeout> | undefined
 
     registerGroceryEventHandlers(connection, queryClient, householdId)
+    registerPantryEventHandlers(connection, queryClient, householdId)
 
     function scheduleRetry() {
       clearTimeout(retryTimer)
@@ -50,6 +53,7 @@ export function useHouseholdRealtime(householdId: string): HouseholdRealtimeStat
         attempt = 0
         setStatus('connected')
         void queryClient.invalidateQueries({ queryKey: groceryListKeys.all(householdId) })
+        void queryClient.invalidateQueries({ queryKey: pantryKeys.all(householdId) })
       } catch (error) {
         if (disposed) return
         if (error instanceof JoinRejectedError) {

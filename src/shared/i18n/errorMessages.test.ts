@@ -29,6 +29,18 @@ describe('errorMessage', () => {
     )
   })
 
+  it('returns Swedish texts for the pantry codes', () => {
+    expect(errorMessage(new ApiError({ status: 404, errorCode: 'PantryItem.NotFound' }))).toBe(
+      'Varan hittades inte.',
+    )
+    expect(
+      errorMessage(new ApiError({ status: 400, errorCode: 'PantryItem.UnknownStoragePlace' })),
+    ).toBe('Okänd förvaringsplats. Välj kyl, frys eller skåp.')
+    expect(
+      errorMessage(new ApiError({ status: 409, errorCode: 'PantryItem.ChangedConcurrently' })),
+    ).toBe('Någon annan ändrade varan samtidigt. Försök igen.')
+  })
+
   it('uses status fallbacks for unknown codes', () => {
     expect(errorMessage(new ApiError({ status: 404, errorCode: 'X.Y' }))).toBe('Hittades inte.')
     expect(errorMessage(new ApiError({ status: 403 }))).toBe('Du har inte behörighet.')

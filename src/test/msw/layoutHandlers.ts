@@ -20,6 +20,8 @@ export function mockHouseholdData({
       HttpResponse.json(page([ownerMember, partnerMember])),
     ),
     http.get(`${base}/${household.id}/months`, () => HttpResponse.json(page(months))),
+    // Home's attention card: nothing needs attention unless a test mocks the pantry.
+    http.get(`${base}/${household.id}/pantry-items`, () => HttpResponse.json(page([]))),
     http.get(`${base}/${household.id}/months/:monthId`, ({ params }) => {
       const found = months.find((m) => m.id === params.monthId)
       return found ? HttpResponse.json(found) : HttpResponse.json({ status: 404 }, { status: 404 })
