@@ -54,6 +54,10 @@ describe('BottomNav', () => {
     expect(economy).toHaveAttribute('aria-current', 'page')
     expect(within(economy).getByText('Öppen nu')).toBeInTheDocument()
     expect(within(sheet).getByRole('link', { name: /Inköpslista/ })).toBeInTheDocument()
+    expect(within(sheet).getByRole('link', { name: /Schema/ })).toHaveAttribute(
+      'href',
+      '/hushall/h1/schema',
+    )
     expect(within(sheet).getByText('Skafferi')).toBeInTheDocument()
     expect(within(sheet).queryByRole('link', { name: /Skafferi/ })).toBeNull()
   })

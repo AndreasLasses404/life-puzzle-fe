@@ -10,6 +10,7 @@ import { GroceryListsLayout } from '@/features/grocery-lists/GroceryListsLayout'
 import { GroceryListPage } from '@/features/grocery-lists/GroceryListPage'
 import { CurrentMonthRedirect } from '@/features/months/CurrentMonthRedirect'
 import { MonthPage } from '@/features/months/MonthPage'
+import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { LegacyMonthRedirect } from './LegacyMonthRedirect'
 import { RequireAuth } from './RequireAuth'
 import { RootError } from './RootError'
@@ -43,6 +44,7 @@ export const appRoutes: RouteObject[] = [
               { path: ':listId', element: <GroceryListPage /> },
             ],
           },
+          { path: 'schema', element: <SchedulePage /> },
           { path: 'installningar', element: <SettingsPage /> },
         ],
       },

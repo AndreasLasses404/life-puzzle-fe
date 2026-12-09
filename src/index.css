@@ -58,6 +58,14 @@
   --warn: #fbebc8;
   --warn-foreground: #5c4210;
   --danger-soft: #f4e3df;
+  /* Schedule: one colour per member (by member order), a neutral one for the whole household. */
+  --member-1: #2b4a8b;
+  --member-2: #c0626a;
+  --member-3: #4f8a5f;
+  --member-4: #c98a2b;
+  --member-5: #7a5fa8;
+  --member-6: #2f8b94;
+  --member-household: #8c91a3;
   /* Height of the fixed bottom bar; pinned page controls sit above it. */
   --bottom-nav-h: calc(4.75rem + env(safe-area-inset-bottom));
 }
@@ -93,6 +101,13 @@
   --color-warn: var(--warn);
   --color-warn-foreground: var(--warn-foreground);
   --color-danger-soft: var(--danger-soft);
+  --color-member-1: var(--member-1);
+  --color-member-2: var(--member-2);
+  --color-member-3: var(--member-3);
+  --color-member-4: var(--member-4);
+  --color-member-5: var(--member-5);
+  --color-member-6: var(--member-6);
+  --color-member-household: var(--member-household);
 }
 
 @layer base {
