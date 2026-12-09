@@ -8,9 +8,9 @@ import {
   type RouteObject,
 } from 'react-router-dom'
 import { createQueryClient } from '@/app/queryClient'
-import type { GroceryHubFactory } from '@/features/grocery-lists/realtime/groceryHubContext'
-import { GroceryHubProvider } from '@/features/grocery-lists/realtime/GroceryHubProvider'
-import { createNoopGroceryHub } from '@/features/grocery-lists/realtime/noopGroceryHub'
+import type { HouseholdHubFactory } from '@/shared/realtime/householdHubContext'
+import { HouseholdHubProvider } from '@/shared/realtime/HouseholdHubProvider'
+import { createNoopHouseholdHub } from '@/shared/realtime/noopHouseholdHub'
 import { ApiProvider } from '@/shared/api/ApiProvider'
 import type { AuthContextValue } from '@/shared/auth/AuthContext'
 import { Toaster } from '@/shared/ui/sonner'
@@ -23,21 +23,21 @@ export interface RenderOptions {
   routes?: RouteObject[]
   queryClient?: QueryClient
   /** Hub connections for the grocery lists; defaults to one that never pushes events. */
-  hub?: GroceryHubFactory
+  hub?: HouseholdHubFactory
 }
 
 /** The app's providers (query client, auth, API, toaster) around `children`; also a `renderHook` wrapper. */
 export function createProviders({
   auth = {},
   queryClient = createQueryClient({ queryRetry: 0 }),
-  hub = createNoopGroceryHub,
+  hub = createNoopHouseholdHub,
 }: Pick<RenderOptions, 'auth' | 'queryClient' | 'hub'> = {}) {
   return function Providers({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
         <FakeAuthProvider overrides={auth}>
           <ApiProvider baseUrl={API_BASE_URL}>
-            <GroceryHubProvider createConnection={hub}>{children}</GroceryHubProvider>
+            <HouseholdHubProvider createConnection={hub}>{children}</HouseholdHubProvider>
           </ApiProvider>
           <Toaster />
         </FakeAuthProvider>

@@ -1,19 +1,19 @@
 import { HubConnectionBuilder, HubConnectionState, type HubConnection } from '@microsoft/signalr'
-import type { GroceryHubEvents } from './events'
+import type { HouseholdHubEvents } from './events'
 
-export type GroceryHubState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting'
+export type HouseholdHubState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting'
 
 /** The household hub as the app uses it; the only seam to SignalR (tests and e2e use fakes). */
-export interface GroceryHubConnection {
-  readonly state: GroceryHubState
+export interface HouseholdHubConnection {
+  readonly state: HouseholdHubState
   start(): Promise<void>
   stop(): Promise<void>
   /** Rejects with {@link JoinRejectedError} when the server refuses (e.g. no longer a member). */
   join(householdId: string): Promise<void>
   leave(householdId: string): Promise<void>
-  on<E extends keyof GroceryHubEvents>(
+  on<E extends keyof HouseholdHubEvents>(
     event: E,
-    handler: (payload: GroceryHubEvents[E]) => void,
+    handler: (payload: HouseholdHubEvents[E]) => void,
   ): void
   onReconnecting(callback: () => void): void
   onReconnected(callback: () => void): void
@@ -30,7 +30,7 @@ export class JoinRejectedError extends Error {
 
 const HUB_PATH = '/hubs/households'
 
-const states: Record<HubConnectionState, GroceryHubState> = {
+const states: Record<HubConnectionState, HouseholdHubState> = {
   [HubConnectionState.Disconnected]: 'disconnected',
   [HubConnectionState.Disconnecting]: 'disconnected',
   [HubConnectionState.Connecting]: 'connecting',
@@ -38,13 +38,13 @@ const states: Record<HubConnectionState, GroceryHubState> = {
   [HubConnectionState.Reconnecting]: 'reconnecting',
 }
 
-export function createGroceryHubConnection({
+export function createHouseholdHubConnection({
   baseUrl,
   getToken,
 }: {
   baseUrl: string
   getToken: () => Promise<string | null>
-}): GroceryHubConnection {
+}): HouseholdHubConnection {
   // Browsers cannot send headers on a WebSocket: the token goes in the access_token query parameter.
   const connection: HubConnection = new HubConnectionBuilder()
     .withUrl(`${baseUrl}${HUB_PATH}`, { accessTokenFactory: async () => (await getToken()) ?? '' })

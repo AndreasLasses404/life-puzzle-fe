@@ -21,7 +21,7 @@ import { Button } from '@/shared/ui/button'
 import { groceryListKeys } from './api/groceryListKeys'
 import { partitionItems, removeList } from './domain/groceryCache'
 import { clearLastGroceryListId, setLastGroceryListId } from './lastGroceryList'
-import { useGroceryRealtimeStatus } from './realtime/GroceryRealtimeStatusContext'
+import { useHouseholdRealtimeStatus } from '@/features/households/realtime/HouseholdRealtimeStatusContext'
 
 export function GroceryListPage() {
   const { listId = '' } = useParams()
@@ -47,7 +47,7 @@ function GroceryListView({
   const setShopper = useSetGroceryListShopper(householdId, listId)
   const { data: members } = useMembers(householdId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
-  const status = useGroceryRealtimeStatus()
+  const status = useHouseholdRealtimeStatus()
   const checkedHeadingId = useId()
   // A 404 also arrives after a remote delete, while the old data is still cached.
   const deleted = error instanceof ApiError && error.status === 404

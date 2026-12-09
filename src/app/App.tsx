@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import { GroceryHubProvider } from '@/features/grocery-lists/realtime/GroceryHubProvider'
-import { createNoopGroceryHub } from '@/features/grocery-lists/realtime/noopGroceryHub'
+import { HouseholdHubProvider } from '@/shared/realtime/HouseholdHubProvider'
+import { createNoopHouseholdHub } from '@/shared/realtime/noopHouseholdHub'
 import { ApiProvider } from '@/shared/api/ApiProvider'
 import { E2eAuthProvider } from '@/shared/auth/E2eAuthProvider'
 import { FirebaseAuthProvider } from '@/shared/auth/FirebaseAuthProvider'
@@ -13,7 +13,7 @@ import { appRoutes } from './router'
 const isE2e = import.meta.env.VITE_E2E === 'true'
 const AuthProvider = isE2e ? E2eAuthProvider : FirebaseAuthProvider
 // The e2e build has no hub to talk to; undefined selects the real SignalR connection.
-const createGroceryHub = isE2e ? createNoopGroceryHub : undefined
+const createHouseholdHub = isE2e ? createNoopHouseholdHub : undefined
 
 const router = createBrowserRouter(appRoutes)
 
@@ -22,9 +22,9 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ApiProvider>
-          <GroceryHubProvider createConnection={createGroceryHub}>
+          <HouseholdHubProvider createConnection={createHouseholdHub}>
             <RouterProvider router={router} />
-          </GroceryHubProvider>
+          </HouseholdHubProvider>
         </ApiProvider>
         <Toaster />
       </AuthProvider>

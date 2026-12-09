@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
 import { appRoutes } from '@/app/router'
 import type { GroceryListDetailResponse } from '@/shared/api/types'
-import { createFakeGroceryHub, type FakeGroceryHub } from '@/test/fakeGroceryHub'
+import { createFakeHouseholdHub, type FakeHouseholdHub } from '@/test/fakeHouseholdHub'
 import {
   API_BASE_URL,
   groceryItemMilk,
@@ -23,7 +23,7 @@ import { groceryListKeys } from './api/groceryListKeys'
 const listRoute = `/hushall/${ids.household}/inkopslistor/${ids.groceryListIca}`
 
 function renderList(
-  hub: FakeGroceryHub = createFakeGroceryHub(),
+  hub: FakeHouseholdHub = createFakeHouseholdHub(),
   ica: GroceryListDetailResponse = groceryListIcaDetail,
 ) {
   const store = mockGroceryData([{ ...groceryListSystemet, items: [] }, ica])
@@ -188,7 +188,7 @@ describe('GroceryListPage', () => {
     })
 
     it('shows another shopper and lets the caller take over', async () => {
-      renderList(createFakeGroceryHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
+      renderList(createFakeHouseholdHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
       expect(await screen.findByText('Anna handlar')).toBeInTheDocument()
       const button = await toggleButton()
       expect(button).toBeEnabled()
