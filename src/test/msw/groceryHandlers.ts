@@ -76,12 +76,17 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     http.post(`${base}/:listId/items`, async ({ params, request }) => {
       const list = find(params.listId)
       if (!list) return notFound('GroceryList.NotFound')
-      const body = (await request.json()) as { name: string; quantity: string | null }
+      const body = (await request.json()) as {
+        name: string
+        quantity?: string | null
+        category?: string | null
+      }
       const item: GroceryItemResponse = {
         id: nextId(),
         groceryListId: list.id,
         name: body.name,
-        quantity: body.quantity,
+        quantity: body.quantity ?? null,
+        category: body.category ?? null,
         isChecked: false,
         createdAtUtc: now(),
         updatedAtUtc: null,
@@ -92,7 +97,17 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     http.put(`${base}/:listId/items/:itemId`, async ({ params, request }) => {
       const item = find(params.listId)?.items.find((i) => i.id === params.itemId)
       if (!item) return notFound('GroceryItem.NotFound')
-      Object.assign(item, await request.json(), { updatedAtUtc: now() })
+      // Like the backend, PUT replaces the item: a nullable field left out of the body is cleared.
+      const body = (await request.json()) as Partial<GroceryItemResponse>
+      Object.assign(item, {
+        name: body.name,
+        isChecked: body.isChecked,
+        quantity: body.quantity ?? null,
+        category: body.category ?? null,
+        pantryItemId: body.pantryItemId ?? null,
+        pantryQuantity: body.pantryQuantity ?? null,
+        updatedAtUtc: now(),
+      })
       return HttpResponse.json(item)
     }),
     http.delete(`${base}/:listId/items/:itemId`, ({ params }) => {

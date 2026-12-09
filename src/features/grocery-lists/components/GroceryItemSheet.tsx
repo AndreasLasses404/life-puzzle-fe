@@ -1,11 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import type { GroceryItemResponse } from '@/shared/api/types'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
 import { useDeleteGroceryItem, useUpdateGroceryItem } from '../api/useGroceryItemMutations'
+import { NO_CATEGORY, parseGroceryCategory } from '../domain/groceryCategory'
+import { CategorySelect } from './CategorySelect'
 import {
   groceryItemSchema,
   toItemBody,
@@ -56,17 +59,35 @@ function ItemForm({
 }) {
   const update = useUpdateGroceryItem(householdId, listId)
   const remove = useDeleteGroceryItem(householdId, listId)
+  // A category this app does not know matches no option: the picker starts empty, and as long as
+  // it is left alone the original value is sent back unchanged.
+  const [initialCategory] = useState<NonNullable<GroceryItemFormValues['category']>>(() =>
+    !item.category ? NO_CATEGORY : (parseGroceryCategory(item.category) ?? ''),
+  )
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<GroceryItemFormValues>({
     resolver: zodResolver(groceryItemSchema),
-    defaultValues: { name: item.name, quantity: item.quantity ?? '' },
+    defaultValues: { name: item.name, quantity: item.quantity ?? '', category: initialCategory },
   })
 
   function onSubmit(values: GroceryItemFormValues) {
-    update.mutate({ itemId: item.id, isChecked: item.isChecked, ...toItemBody(values) })
+    const body = toItemBody(values)
+    const untouched = (values.category ?? '') === initialCategory
+    update.mutate({
+      itemId: item.id,
+      isChecked: item.isChecked,
+      ...body,
+      category: untouched
+        ? (parseGroceryCategory(item.category) ?? (item.category || null))
+        : body.category,
+      // PUT replaces the item, so the pantry link is passed on as it is.
+      pantryItemId: item.pantryItemId ?? null,
+      pantryQuantity: item.pantryQuantity ?? null,
+    })
     onDone()
   }
 
@@ -95,6 +116,21 @@ function ItemForm({
           {...register('quantity')}
         />
         {errors.quantity && <p className="text-destructive text-sm">{errors.quantity.message}</p>}
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="grocery-edit-category">Kategori</Label>
+        <Controller
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <CategorySelect
+              id="grocery-edit-category"
+              className="w-full"
+              value={field.value ?? ''}
+              onValueChange={field.onChange}
+            />
+          )}
+        />
       </div>
       <Button type="submit">Spara</Button>
       <Button
