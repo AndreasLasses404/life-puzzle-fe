@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { FormError } from '@/shared/ui/FormError'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { useAddGroceryItem } from '../api/useGroceryItemMutations'
+import { CategorySelect } from './CategorySelect'
 import {
   groceryItemSchema,
   toItemBody,
@@ -21,12 +22,13 @@ export function AddItemForm({ householdId, listId }: { householdId: string; list
   const [error, setError] = useState<unknown>(null)
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<GroceryItemFormValues>({
     resolver: zodResolver(groceryItemSchema),
-    defaultValues: { name: '', quantity: '' },
+    defaultValues: { name: '', quantity: '', category: '' },
   })
   // react-hook-form's setFocus does not refocus right after reset(); keep our own handle.
   const nameInput = useRef<HTMLInputElement | null>(null)
@@ -89,6 +91,25 @@ export function AddItemForm({ householdId, listId }: { householdId: string; list
         >
           <Plus aria-hidden className="size-[22px]" />
         </Button>
+      </div>
+      <div className="flex">
+        <Label htmlFor="grocery-item-category" className="sr-only">
+          Kategori
+        </Label>
+        <Controller
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <CategorySelect
+              id="grocery-item-category"
+              size="sm"
+              className="rounded-[10px] bg-card"
+              placeholder="Kategori"
+              value={field.value ?? ''}
+              onValueChange={field.onChange}
+            />
+          )}
+        />
       </div>
       {errors.name && <p className="text-destructive text-sm">{errors.name.message}</p>}
       {errors.quantity && <p className="text-destructive text-sm">{errors.quantity.message}</p>}

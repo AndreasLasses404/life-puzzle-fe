@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
 import { setLastGroceryListId } from '@/features/grocery-lists/lastGroceryList'
 import { newListSearch } from '@/features/grocery-lists/newListParam'
-import type { GroceryListDetailResponse } from '@/shared/api/types'
+import type { GroceryListDetailResponse, ScheduleEventResponse } from '@/shared/api/types'
 import { formatMoney } from '@/shared/domain/money'
 import { paths } from '@/shared/routes/paths'
 import {
@@ -18,10 +18,12 @@ import {
   monthDec2026,
   monthDec2026Settled,
   pantryPasta,
+  scheduleEvents,
 } from '@/test/msw/fixtures'
 import { mockGroceryData } from '@/test/msw/groceryHandlers'
 import { mockPantryData } from '@/test/msw/pantryHandlers'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
+import { mockScheduleData } from '@/test/msw/scheduleHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
@@ -193,6 +195,119 @@ describe('HomePage', () => {
     expect(
       within(card).getByText(`per månad · ${formatMoney(4000, 'SEK')} var`, keepSpaces),
     ).toBeInTheDocument()
+  })
+
+  describe('the Idag schedule card', () => {
+    // The fake "today" is Saturday 2026-12-05.
+    let eventSequence = 0
+    const onSaturday = (
+      title: string,
+      memberId: string | null,
+      start: string,
+      end: string,
+      extra: Partial<ScheduleEventResponse> = {},
+    ): ScheduleEventResponse => ({
+      ...scheduleEvents.dentist,
+      id: `ffffffff-ffff-4fff-8fff-${String(++eventSequence).padStart(12, '0')}`,
+      title,
+      memberId,
+      start: `2026-12-05T${start}`,
+      end: `2026-12-05T${end}`,
+      ...extra,
+    })
+
+    const renderCard = async (events: ScheduleEventResponse[] = []) => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      const { listRequests } = mockScheduleData(events)
+      renderHome()
+      return { card: await screen.findByRole('link', { name: /^Idag/ }), listRequests }
+    }
+
+    it('lists the occurrences of today with time or Heldag, title and member colour', async () => {
+      const { card } = await renderCard([
+        onSaturday('Tvätt', null, '00:00:00', '00:00:00', {
+          isAllDay: true,
+          end: '2026-12-06T00:00:00',
+        }),
+        onSaturday('Simning', ids.anna, '10:30:00', '11:30:00'),
+        onSaturday('Bio', ids.erik, '19:00:00', '21:00:00'),
+      ])
+      expect(await within(card).findByText('Tvätt')).toBeInTheDocument()
+      const rows = within(card).getAllByRole('listitem')
+      expect(rows.map((r) => r.textContent)).toEqual([
+        'HeldagTvätt',
+        '10:30–11:30Simning',
+        '19:00–21:00Bio',
+      ])
+      const dot = (row: HTMLElement) => row.querySelector('[aria-hidden]')
+      expect(dot(rows[0])).toHaveClass('bg-member-household')
+      expect(dot(rows[1])).toHaveClass('bg-member-2')
+      expect(dot(rows[2])).toHaveClass('bg-member-1')
+      expect(within(card).queryByText(/till$/)).not.toBeInTheDocument()
+    })
+
+    it('shows at most 3 and counts the rest', async () => {
+      const { card } = await renderCard([
+        onSaturday('A', null, '08:00:00', '09:00:00'),
+        onSaturday('B', null, '09:00:00', '10:00:00'),
+        onSaturday('C', null, '10:00:00', '11:00:00'),
+        onSaturday('D', null, '11:00:00', '12:00:00'),
+        onSaturday('EE', null, '12:00:00', '13:00:00'),
+      ])
+      expect(await within(card).findByText('A')).toBeInTheDocument()
+      expect(within(card).getAllByRole('listitem')).toHaveLength(3)
+      expect(within(card).getByText('+2 till')).toBeInTheDocument()
+      expect(within(card).queryByText('D')).not.toBeInTheDocument()
+    })
+
+    it('shows no count for exactly 3', async () => {
+      const { card } = await renderCard([
+        onSaturday('A', null, '08:00:00', '09:00:00'),
+        onSaturday('B', null, '09:00:00', '10:00:00'),
+        onSaturday('C', null, '10:00:00', '11:00:00'),
+      ])
+      expect(await within(card).findByText('C')).toBeInTheDocument()
+      expect(within(card).queryByText(/till$/)).not.toBeInTheDocument()
+    })
+
+    it('says Inget inplanerat when nothing is planned today', async () => {
+      // Events on other days of the week do not count.
+      const { card } = await renderCard([
+        { ...scheduleEvents.dentist, start: '2026-12-04T09:00:00', end: '2026-12-04T10:00:00' },
+      ])
+      expect(await within(card).findByText('Inget inplanerat')).toBeInTheDocument()
+    })
+
+    it('links to the day view for today', async () => {
+      const { card } = await renderCard()
+      expect(card).toHaveAttribute(
+        'href',
+        `${paths.schedule(household.id)}?datum=2026-12-05&vy=dag`,
+      )
+    })
+
+    it('asks for the week of today', async () => {
+      const { listRequests } = await renderCard()
+      await waitFor(() => expect(listRequests).toHaveLength(1))
+      expect(listRequests[0].searchParams.get('from')).toBe('2026-11-30')
+      expect(listRequests[0].searchParams.get('to')).toBe('2026-12-06')
+    })
+
+    it('shows a retry when the schedule fails, and keeps the other cards', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      server.use(
+        http.get(`${API_BASE_URL}/api/households/${household.id}/schedule-events`, () =>
+          HttpResponse.json({ status: 500 }, { status: 500 }),
+        ),
+      )
+      renderHome()
+      expect(await screen.findByRole('button', { name: 'Försök igen' })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('link', { name: /Alla behåller i december/ }),
+      ).toBeInTheDocument()
+    })
   })
 
   it('keeps the other cards when one query fails', async () => {

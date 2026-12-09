@@ -54,12 +54,14 @@ describe('BottomNav', () => {
     expect(economy).toHaveAttribute('aria-current', 'page')
     expect(within(economy).getByText('Öppen nu')).toBeInTheDocument()
     expect(within(sheet).getByRole('link', { name: /Inköpslista/ })).toBeInTheDocument()
+    expect(within(sheet).getByRole('link', { name: /Schema/ })).toHaveAttribute(
+      'href',
+      '/hushall/h1/schema',
+    )
     expect(within(sheet).getByRole('link', { name: /Skafferi/ })).toHaveAttribute(
       'href',
       '/hushall/h1/skafferi',
     )
-    expect(within(sheet).getByText('Schema')).toBeInTheDocument()
-    expect(within(sheet).queryByRole('link', { name: /Schema/ })).toBeNull()
   })
 
   it('closes the sheet when a link is tapped, also the current one', async () => {

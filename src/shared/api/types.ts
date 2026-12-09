@@ -19,3 +19,9 @@ export type PantryItemResponsePagedResponse = Schemas['PantryItemResponsePagedRe
 export type CreatePantryItemRequest = Schemas['CreatePantryItemRequest']
 export type UpdatePantryItemRequest = Schemas['UpdatePantryItemRequest']
 export type AdjustPantryItemRequest = Schemas['AdjustPantryItemRequest']
+export type ScheduleOccurrenceResponse = Schemas['ScheduleOccurrenceResponse']
+export type ScheduleOccurrenceResponsePagedResponse =
+  Schemas['ScheduleOccurrenceResponsePagedResponse']
+export type ScheduleEventResponse = Schemas['ScheduleEventResponse']
+export type CreateScheduleEventRequest = Schemas['CreateScheduleEventRequest']
+export type UpdateScheduleEventRequest = Schemas['UpdateScheduleEventRequest']

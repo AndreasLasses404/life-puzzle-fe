@@ -174,6 +174,9 @@ describe('useHouseholdRealtime', () => {
           itemId: groceryItemMilk.id,
           name: 'Mjölk',
           quantity: '2 l',
+          category: null,
+          pantryItemId: null,
+          pantryQuantity: null,
           isChecked: true,
         })
       return (

@@ -19,7 +19,7 @@ import { GroceryListMenu } from './components/GroceryListMenu'
 import { GroceryListSwitcher } from './components/GroceryListSwitcher'
 import { Button } from '@/shared/ui/button'
 import { groceryListKeys } from './api/groceryListKeys'
-import { partitionItems, removeList } from './domain/groceryCache'
+import { groupByCategory, partitionItems, removeList } from './domain/groceryCache'
 import { clearLastGroceryListId, setLastGroceryListId } from './lastGroceryList'
 import { useHouseholdRealtimeStatus } from '@/features/households/realtime/HouseholdRealtimeStatusContext'
 
@@ -49,6 +49,7 @@ function GroceryListView({
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useHouseholdRealtimeStatus()
   const checkedHeadingId = useId()
+  const toBuyHeadingId = useId()
   // A 404 also arrives after a remote delete, while the old data is still cached.
   const deleted = error instanceof ApiError && error.status === 404
   const loaded = list !== undefined
@@ -79,8 +80,27 @@ function GroceryListView({
     )
 
   const { toBuy, checked } = partitionItems(list.items)
+  const groups = groupByCategory(toBuy)
+  // Headings only once something is categorised; otherwise the flat list stays as it was.
+  const grouped = groups.some((g) => g.category !== null)
   const toggle = (item: (typeof list.items)[number], isChecked: boolean) =>
-    update.mutate({ itemId: item.id, name: item.name, quantity: item.quantity ?? null, isChecked })
+    update.mutate({
+      itemId: item.id,
+      name: item.name,
+      quantity: item.quantity ?? null,
+      isChecked,
+      category: item.category ?? null,
+      pantryItemId: item.pantryItemId ?? null,
+      pantryQuantity: item.pantryQuantity ?? null,
+    })
+  const renderRow = (item: (typeof list.items)[number]) => (
+    <GroceryItemRow
+      key={item.id}
+      item={item}
+      onToggle={(isChecked) => toggle(item, isChecked)}
+      onOpen={() => setOpenItemId(item.id)}
+    />
+  )
 
   const shopperId = list.shopperMemberId ?? null
   const iAmShopper = shopperId !== null && shopperId === memberId
@@ -118,16 +138,28 @@ function GroceryListView({
         </p>
       ) : null}
       <AddItemForm householdId={householdId} listId={listId} />
-      <ul aria-label="Att köpa" className="divide-y divide-secondary rounded-[20px] bg-card px-3">
-        {toBuy.map((item) => (
-          <GroceryItemRow
-            key={item.id}
-            item={item}
-            onToggle={(isChecked) => toggle(item, isChecked)}
-            onOpen={() => setOpenItemId(item.id)}
-          />
-        ))}
-      </ul>
+      {grouped ? (
+        groups.map((group) => {
+          const headingId = `${toBuyHeadingId}-${group.category ?? 'none'}`
+          return (
+            <section key={headingId} className="flex flex-col gap-1">
+              <h2 id={headingId} className="px-1 text-sm font-medium text-muted-foreground">
+                {group.label}
+              </h2>
+              <ul
+                aria-labelledby={headingId}
+                className="divide-y divide-secondary rounded-[20px] bg-card px-3"
+              >
+                {group.items.map(renderRow)}
+              </ul>
+            </section>
+          )
+        })
+      ) : (
+        <ul aria-label="Att köpa" className="divide-y divide-secondary rounded-[20px] bg-card px-3">
+          {toBuy.map(renderRow)}
+        </ul>
+      )}
       {checked.length > 0 && (
         <section aria-labelledby={checkedHeadingId} className="flex flex-col gap-1">
           <div className="flex items-center justify-between px-1">

@@ -7,6 +7,7 @@ import type {
   MonthDetailResponse,
   MonthEntryResponse,
   PantryItemResponse,
+  ScheduleEventResponse,
 } from '@/shared/api/types'
 
 export const API_BASE_URL = 'http://api.test'
@@ -256,3 +257,62 @@ export const pantryYogurt = pantryItem(ids.pantryYogurt, 'Yoghurt', {
   daysUntilExpiry: -1,
   isExpiringSoon: true,
 })
+const scheduleEvent = (
+  id: string,
+  title: string,
+  memberId: string | null,
+  start: string,
+  end: string,
+  extra: Partial<ScheduleEventResponse> = {},
+): ScheduleEventResponse => ({
+  id,
+  householdId: ids.household,
+  title,
+  memberId,
+  createdByMemberId: ids.erik,
+  start,
+  end,
+  isAllDay: false,
+  repeatDays: [],
+  repeatUntil: null,
+  createdAtUtc,
+  updatedAtUtc: null,
+  ...extra,
+})
+
+/**
+ * A week of events around Wednesday 2026-12-09: Erik's dentist, a household-wide all-day birthday,
+ * Anna's lunch, and Mio's football on Mondays and Wednesdays.
+ */
+export const scheduleEvents = {
+  dentist: scheduleEvent(
+    'ffffffff-ffff-4fff-8fff-fffffffffff1',
+    'Tandläkare',
+    ids.erik,
+    '2026-12-09T09:00:00',
+    '2026-12-09T10:00:00',
+  ),
+  birthday: scheduleEvent(
+    'ffffffff-ffff-4fff-8fff-fffffffffff2',
+    'Mormors födelsedag',
+    null,
+    '2026-12-09T00:00:00',
+    '2026-12-10T00:00:00',
+    { isAllDay: true },
+  ),
+  lunch: scheduleEvent(
+    'ffffffff-ffff-4fff-8fff-fffffffffff3',
+    'Lunch med Lisa',
+    ids.anna,
+    '2026-12-09T12:00:00',
+    '2026-12-09T13:00:00',
+  ),
+  football: scheduleEvent(
+    'ffffffff-ffff-4fff-8fff-fffffffffff4',
+    'Fotboll',
+    ids.mio,
+    '2026-12-07T17:00:00',
+    '2026-12-07T18:30:00',
+    { repeatDays: ['Monday', 'Wednesday'] },
+  ),
+} satisfies Record<string, ScheduleEventResponse>

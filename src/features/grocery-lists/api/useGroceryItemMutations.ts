@@ -8,9 +8,18 @@ import { groceryListKeys } from './groceryListKeys'
 
 type Detail = GroceryListDetailResponse | undefined
 
-export interface ItemBody {
+export interface CreateItemBody {
   name: string
   quantity: string | null
+  category: string | null
+}
+/**
+ * PUT replaces the item: a field left out is cleared. Category and the pantry link are therefore
+ * required, so every call site has to pass the item's current values on.
+ */
+export interface ItemBody extends CreateItemBody {
+  pantryItemId: string | null
+  pantryQuantity: number | null
 }
 export interface UpdateItemVariables extends ItemBody {
   itemId: string
@@ -83,7 +92,7 @@ export function useAddGroceryItem(householdId: string, listId: string) {
   const { update } = useItemCache(householdId, listId)
   return useMutation({
     meta: { silent: true },
-    mutationFn: async (body: ItemBody) =>
+    mutationFn: async (body: CreateItemBody) =>
       unwrap(
         await api.POST('/api/households/{householdId}/grocery-lists/{groceryListId}/items', {
           params: { path: { householdId, groceryListId: listId } },

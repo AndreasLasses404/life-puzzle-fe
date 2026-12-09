@@ -3,6 +3,12 @@ import type {
   GroceryListDetailResponse,
   GroceryListResponse,
 } from '@/shared/api/types'
+import {
+  GROCERY_CATEGORIES,
+  UNCATEGORIZED_LABEL,
+  parseGroceryCategory,
+  type GroceryCategory,
+} from './groceryCategory'
 
 /**
  * Pure updates of the cached grocery data, shared by mutation results and realtime events.
@@ -87,4 +93,33 @@ export function partitionItems(items: readonly GroceryItemResponse[]): {
     toBuy: items.filter((i) => !i.isChecked),
     checked: items.filter((i) => i.isChecked),
   }
+}
+
+export interface CategoryGroup<T> {
+  /** null for the last group: no category, or one this app does not know. */
+  category: GroceryCategory | null
+  label: string
+  items: T[]
+}
+
+/**
+ * Groups items by category in store order. Uncategorised items and items with an unknown category
+ * form a last group. Items keep their input order; empty groups are left out.
+ */
+export function groupByCategory<T extends { category?: string | null }>(
+  items: readonly T[],
+): CategoryGroup<T>[] {
+  const groups: CategoryGroup<T>[] = [
+    ...GROCERY_CATEGORIES.map((c): CategoryGroup<T> => ({
+      category: c.value,
+      label: c.label,
+      items: [],
+    })),
+    { category: null, label: UNCATEGORIZED_LABEL, items: [] },
+  ]
+  for (const item of items) {
+    const category = parseGroceryCategory(item.category)
+    groups.find((g) => g.category === category)?.items.push(item)
+  }
+  return groups.filter((g) => g.items.length > 0)
 }
