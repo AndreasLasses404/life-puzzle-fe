@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { groceryListKeys } from '../api/groceryListKeys'
-import { registerGroceryEventHandlers } from './groceryEventHandlers'
-import { JoinRejectedError } from './groceryHub'
-import { useGroceryHubFactory } from './groceryHubContext'
+import { groceryListKeys } from '@/features/grocery-lists/api/groceryListKeys'
+import { registerGroceryEventHandlers } from '@/features/grocery-lists/realtime/groceryEventHandlers'
+import { pantryKeys } from '@/features/pantry/api/pantryKeys'
+import { registerPantryEventHandlers } from '@/features/pantry/realtime/pantryEventHandlers'
+import { JoinRejectedError } from '@/shared/realtime/householdHub'
+import { useHouseholdHubFactory } from '@/shared/realtime/householdHubContext'
 
 /** `unavailable`: the server refused to join (e.g. no longer a member); not shown to the user. */
-export type GroceryRealtimeStatus =
+export type HouseholdRealtimeStatus =
   'connecting' | 'connected' | 'reconnecting' | 'offline' | 'unavailable'
 
 /** Waits before restarting a closed connection: 2 s, 5 s, 10 s, then every 30 s. */
 const RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 30_000]
 
 /**
- * Keeps one hub connection joined to the household while mounted and applies its grocery events to
- * the query cache. After every (re)connect the grocery queries are refetched to catch up on missed
- * events. Remount (key) per household.
+ * Keeps the household's one hub connection joined while mounted and applies its events to the
+ * query cache: each section registers its own handlers. After every (re)connect the sections'
+ * queries are refetched to catch up on missed events. Remount (key) per household.
  */
-export function useGroceryRealtime(householdId: string): GroceryRealtimeStatus {
-  const createConnection = useGroceryHubFactory()
+export function useHouseholdRealtime(householdId: string): HouseholdRealtimeStatus {
+  const createConnection = useHouseholdHubFactory()
   const queryClient = useQueryClient()
-  const [status, setStatus] = useState<GroceryRealtimeStatus>('connecting')
+  const [status, setStatus] = useState<HouseholdRealtimeStatus>('connecting')
 
   useEffect(() => {
     const connection = createConnection()
@@ -31,6 +33,7 @@ export function useGroceryRealtime(householdId: string): GroceryRealtimeStatus {
     let retryTimer: ReturnType<typeof setTimeout> | undefined
 
     registerGroceryEventHandlers(connection, queryClient, householdId)
+    registerPantryEventHandlers(connection, queryClient, householdId)
 
     function scheduleRetry() {
       clearTimeout(retryTimer)
@@ -50,6 +53,7 @@ export function useGroceryRealtime(householdId: string): GroceryRealtimeStatus {
         attempt = 0
         setStatus('connected')
         void queryClient.invalidateQueries({ queryKey: groceryListKeys.all(householdId) })
+        void queryClient.invalidateQueries({ queryKey: pantryKeys.all(householdId) })
       } catch (error) {
         if (disposed) return
         if (error instanceof JoinRejectedError) {

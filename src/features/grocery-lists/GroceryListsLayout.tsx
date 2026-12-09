@@ -2,17 +2,10 @@ import { Outlet, useSearchParams } from 'react-router-dom'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { NewGroceryListSheet } from './components/NewGroceryListSheet'
 import { NEW_LIST_PARAM } from './newListParam'
-import { GroceryRealtimeStatusContext } from './realtime/GroceryRealtimeStatusContext'
-import { useGroceryRealtime } from './realtime/useGroceryRealtime'
 
-/** The Inköpslista section: owns the live connection and the "Ny lista" sheet. */
+/** The Inköpslista section: owns the "Ny lista" sheet (the live connection is the household's). */
 export function GroceryListsLayout() {
-  const { id } = useCurrentHousehold()
-  return <GroceryListsSection key={id} householdId={id} />
-}
-
-function GroceryListsSection({ householdId }: { householdId: string }) {
-  const status = useGroceryRealtime(householdId)
+  const { id: householdId } = useCurrentHousehold()
   const [searchParams, setSearchParams] = useSearchParams()
 
   function closeNewList() {
@@ -26,13 +19,14 @@ function GroceryListsSection({ householdId }: { householdId: string }) {
   }
 
   return (
-    <GroceryRealtimeStatusContext.Provider value={status}>
+    <>
       <Outlet />
       <NewGroceryListSheet
+        key={householdId}
         householdId={householdId}
         open={searchParams.has(NEW_LIST_PARAM)}
         onCancel={closeNewList}
       />
-    </GroceryRealtimeStatusContext.Provider>
+    </>
   )
 }

@@ -20,4 +20,6 @@ export const paths = {
   groceryList: (householdId: string, listId: string) => `${groceryLists(householdId)}/${listId}`,
   /** Schedule section; the shown date and view are the `datum` and `vy` search params. */
   schedule,
+  /** Pantry (Skafferi) section. */
+  pantry: (householdId: string) => `${household(householdId)}/skafferi`,
 }

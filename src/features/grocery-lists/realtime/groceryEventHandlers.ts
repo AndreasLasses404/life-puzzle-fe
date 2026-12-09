@@ -9,14 +9,14 @@ import {
   upsertItem,
   upsertList,
 } from '../domain/groceryCache'
-import type { GroceryHubConnection } from './groceryHub'
+import type { HouseholdHubConnection } from '@/shared/realtime/householdHub'
 
 type Lists = GroceryListResponse[] | undefined
 type Detail = GroceryListDetailResponse | undefined
 
 /** Applies the household's grocery events to the query cache. */
 export function registerGroceryEventHandlers(
-  connection: GroceryHubConnection,
+  connection: HouseholdHubConnection,
   queryClient: QueryClient,
   householdId: string,
 ) {

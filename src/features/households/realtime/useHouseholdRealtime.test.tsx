@@ -2,8 +2,12 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse, delay } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
-import type { GroceryListDetailResponse, GroceryListResponse } from '@/shared/api/types'
-import { createFakeGroceryHub, type FakeGroceryHub } from '@/test/fakeGroceryHub'
+import type {
+  GroceryListDetailResponse,
+  GroceryListResponse,
+  PantryItemResponse,
+} from '@/shared/api/types'
+import { createFakeHouseholdHub, type FakeHouseholdHub } from '@/test/fakeHouseholdHub'
 import {
   API_BASE_URL,
   groceryItemBread,
@@ -12,23 +16,26 @@ import {
   groceryListIcaDetail,
   groceryListSystemet,
   ids,
+  pantryMilk,
+  pantryPasta,
 } from '@/test/msw/fixtures'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
-import { groceryListKeys } from '../api/groceryListKeys'
-import { useUpdateGroceryItem } from '../api/useGroceryItemMutations'
-import { useGroceryList } from '../api/useGroceryLists'
-import { useGroceryRealtime } from './useGroceryRealtime'
+import { groceryListKeys } from '@/features/grocery-lists/api/groceryListKeys'
+import { useUpdateGroceryItem } from '@/features/grocery-lists/api/useGroceryItemMutations'
+import { useGroceryList } from '@/features/grocery-lists/api/useGroceryLists'
+import { pantryKeys } from '@/features/pantry/api/pantryKeys'
+import { useHouseholdRealtime } from './useHouseholdRealtime'
 
 const base = `${API_BASE_URL}/api/households/${ids.household}/grocery-lists`
 const listsKey = groceryListKeys.lists(ids.household)
 const detailKey = groceryListKeys.detail(ids.household, ids.groceryListIca)
 
 function Probe() {
-  return <p>{`status:${useGroceryRealtime(ids.household)}`}</p>
+  return <p>{`status:${useHouseholdRealtime(ids.household)}`}</p>
 }
 
-function setup({ hub = createFakeGroceryHub() }: { hub?: FakeGroceryHub } = {}) {
+function setup({ hub = createFakeHouseholdHub() }: { hub?: FakeHouseholdHub } = {}) {
   const queryClient = createQueryClient({ queryRetry: 0 })
   queryClient.setQueryData(listsKey, [groceryListIca, groceryListSystemet])
   queryClient.setQueryData(detailKey, structuredClone(groceryListIcaDetail))
@@ -40,7 +47,7 @@ function setup({ hub = createFakeGroceryHub() }: { hub?: FakeGroceryHub } = {}) 
 
 const connected = () => screen.findByText('status:connected')
 
-describe('useGroceryRealtime', () => {
+describe('useHouseholdRealtime', () => {
   afterEach(() => vi.useRealTimers())
 
   it('joins the household and becomes connected', async () => {
@@ -117,7 +124,7 @@ describe('useGroceryRealtime', () => {
         })
       }),
     )
-    const hub = createFakeGroceryHub()
+    const hub = createFakeHouseholdHub()
     const queryClient = createQueryClient({ queryRetry: 0 })
     function Watch() {
       useGroceryList(ids.household, ids.groceryListIca)
@@ -157,7 +164,7 @@ describe('useGroceryRealtime', () => {
         })
       }),
     )
-    const hub = createFakeGroceryHub()
+    const hub = createFakeHouseholdHub()
     const queryClient = createQueryClient({ queryRetry: 0 })
     queryClient.setQueryData(detailKey, structuredClone(groceryListIcaDetail))
     function Both() {
@@ -214,6 +221,40 @@ describe('useGroceryRealtime', () => {
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true)
   })
 
+  it('refetches the pantry queries after every connect and reconnect', async () => {
+    const { hub, queryClient } = setup()
+    const listKey = pantryKeys.list(ids.household)
+    const attentionKey = pantryKeys.needsAttention(ids.household)
+    const invalidated = () =>
+      [listKey, attentionKey].map((key) => queryClient.getQueryState(key)?.isInvalidated)
+    const fresh = () => {
+      queryClient.setQueryData(listKey, [])
+      queryClient.setQueryData(attentionKey, { items: [], totalCount: 0 })
+      expect(invalidated()).toEqual([false, false])
+    }
+    // Data that is cached before the connection is up is invalidated by the first connect.
+    fresh()
+    await connected()
+    expect(invalidated()).toEqual([true, true])
+    act(() => hub.simulateReconnecting())
+    fresh()
+    act(() => hub.simulateReconnected())
+    await waitFor(() => expect(invalidated()).toEqual([true, true]))
+  })
+
+  it('applies pantry events through the one connection', async () => {
+    const { hub, queryClient } = setup()
+    await connected()
+    queryClient.setQueryData(pantryKeys.list(ids.household), [pantryPasta])
+    act(() => hub.emit('PantryItemCreated', pantryMilk))
+    expect(
+      queryClient
+        .getQueryData<PantryItemResponse[]>(pantryKeys.list(ids.household))
+        ?.map((i) => i.name),
+    ).toEqual(['Mjölk', 'Pasta'])
+    expect(hub.starts).toBe(1)
+  })
+
   it('restarts with back-off after close', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { hub } = setup()
@@ -244,7 +285,7 @@ describe('useGroceryRealtime', () => {
 
   it('is unavailable without retrying when the server refuses the join', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const hub = createFakeGroceryHub()
+    const hub = createFakeHouseholdHub()
     hub.rejectJoin()
     setup({ hub })
     expect(await screen.findByText('status:unavailable')).toBeInTheDocument()
@@ -254,7 +295,7 @@ describe('useGroceryRealtime', () => {
   })
 
   it('tries again when the tab becomes visible after a refused join', async () => {
-    const hub = createFakeGroceryHub()
+    const hub = createFakeHouseholdHub()
     hub.rejectJoin()
     setup({ hub })
     await screen.findByText('status:unavailable')

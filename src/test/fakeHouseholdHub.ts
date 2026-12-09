@@ -1,19 +1,19 @@
-import type { GroceryHubEvents } from '@/features/grocery-lists/realtime/events'
+import type { HouseholdHubEvents } from '@/shared/realtime/events'
 import {
   JoinRejectedError,
-  type GroceryHubConnection,
-  type GroceryHubState,
-} from '@/features/grocery-lists/realtime/groceryHub'
+  type HouseholdHubConnection,
+  type HouseholdHubState,
+} from '@/shared/realtime/householdHub'
 
 type Handler = (payload: never) => void
 
 /** In-memory hub for tests: records calls and lets the test push events and connection changes. */
-export function createFakeGroceryHub() {
+export function createFakeHouseholdHub() {
   const handlers = new Map<string, Handler[]>()
   const reconnecting: (() => void)[] = []
   const reconnected: (() => void)[] = []
   const closed: ((error?: Error) => void)[] = []
-  let state: GroceryHubState = 'disconnected'
+  let state: HouseholdHubState = 'disconnected'
   let failingStarts = 0
   let joinRejected = false
 
@@ -48,9 +48,9 @@ export function createFakeGroceryHub() {
       hub.left.push(householdId)
       return Promise.resolve()
     },
-    on<E extends keyof GroceryHubEvents>(
+    on<E extends keyof HouseholdHubEvents>(
       event: E,
-      handler: (payload: GroceryHubEvents[E]) => void,
+      handler: (payload: HouseholdHubEvents[E]) => void,
     ) {
       handlers.set(event, [...(handlers.get(event) ?? []), handler as Handler])
     },
@@ -58,9 +58,9 @@ export function createFakeGroceryHub() {
     onReconnected: (cb: () => void) => void reconnected.push(cb),
     onClose: (cb: (error?: Error) => void) => void closed.push(cb),
 
-    emit<E extends keyof GroceryHubEvents>(event: E, payload: GroceryHubEvents[E]) {
+    emit<E extends keyof HouseholdHubEvents>(event: E, payload: HouseholdHubEvents[E]) {
       for (const handler of handlers.get(event) ?? [])
-        (handler as (p: GroceryHubEvents[E]) => void)(payload)
+        (handler as (p: HouseholdHubEvents[E]) => void)(payload)
     },
     simulateReconnecting() {
       state = 'reconnecting'
@@ -80,9 +80,9 @@ export function createFakeGroceryHub() {
     rejectJoin() {
       joinRejected = true
     },
-  } satisfies GroceryHubConnection & Record<string, unknown>
+  } satisfies HouseholdHubConnection & Record<string, unknown>
 
   return hub
 }
 
-export type FakeGroceryHub = ReturnType<typeof createFakeGroceryHub>
+export type FakeHouseholdHub = ReturnType<typeof createFakeHouseholdHub>

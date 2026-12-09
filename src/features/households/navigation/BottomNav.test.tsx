@@ -58,8 +58,10 @@ describe('BottomNav', () => {
       'href',
       '/hushall/h1/schema',
     )
-    expect(within(sheet).getByText('Skafferi')).toBeInTheDocument()
-    expect(within(sheet).queryByRole('link', { name: /Skafferi/ })).toBeNull()
+    expect(within(sheet).getByRole('link', { name: /Skafferi/ })).toHaveAttribute(
+      'href',
+      '/hushall/h1/skafferi',
+    )
   })
 
   it('closes the sheet when a link is tapped, also the current one', async () => {

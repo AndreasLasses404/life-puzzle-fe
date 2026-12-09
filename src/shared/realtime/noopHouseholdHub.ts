@@ -1,8 +1,8 @@
-import type { GroceryHubConnection, GroceryHubState } from './groceryHub'
+import type { HouseholdHubConnection, HouseholdHubState } from './householdHub'
 
 /** A hub that connects and never pushes anything: the default in tests and the e2e build. */
-export function createNoopGroceryHub(): GroceryHubConnection {
-  let state: GroceryHubState = 'disconnected'
+export function createNoopHouseholdHub(): HouseholdHubConnection {
+  let state: HouseholdHubState = 'disconnected'
   return {
     get state() {
       return state

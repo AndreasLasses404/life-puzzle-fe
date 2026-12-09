@@ -6,6 +6,7 @@ import type {
   MemberResponse,
   MonthDetailResponse,
   MonthEntryResponse,
+  PantryItemResponse,
   ScheduleEventResponse,
 } from '@/shared/api/types'
 
@@ -28,6 +29,11 @@ export const ids = {
   groceryListSystemet: '88888888-8888-4888-8888-888888888882',
   groceryItemMilk: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
   groceryItemBread: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+  pantryMilk: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+  pantryPeas: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+  pantryPasta: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3',
+  pantrySalt: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb4',
+  pantryYogurt: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5',
 } as const
 
 const createdAtUtc = '2026-11-01T08:00:00Z'
@@ -190,6 +196,67 @@ export const monthDec2026Settled = {
   settledAtUtc: '2026-12-05T12:00:00Z',
 } satisfies MonthDetailResponse
 
+function pantryItem(
+  id: string,
+  name: string,
+  overrides: Partial<PantryItemResponse> = {},
+): PantryItemResponse {
+  return {
+    id,
+    householdId: ids.household,
+    name,
+    quantity: 1,
+    unit: null,
+    storagePlace: null,
+    frozenOn: null,
+    bestBefore: null,
+    daysUntilExpiry: null,
+    isExpiringSoon: false,
+    lowStockThreshold: null,
+    isLowStock: false,
+    createdAtUtc: '2026-12-01T08:00:00Z',
+    updatedAtUtc: null,
+    ...overrides,
+  }
+}
+
+/** Expires in 2 days. */
+export const pantryMilk = pantryItem(ids.pantryMilk, 'Mjölk', {
+  quantity: 2,
+  unit: 'l',
+  storagePlace: 'Fridge',
+  bestBefore: '2026-12-07',
+  daysUntilExpiry: 2,
+  isExpiringSoon: true,
+})
+
+/** Running low. */
+export const pantryPeas = pantryItem(ids.pantryPeas, 'Ärtor', {
+  quantity: 1,
+  unit: 'kg',
+  storagePlace: 'Freezer',
+  frozenOn: '2026-11-20',
+  lowStockThreshold: 2,
+  isLowStock: true,
+})
+
+export const pantryPasta = pantryItem(ids.pantryPasta, 'Pasta', {
+  quantity: 4,
+  unit: 'st',
+  storagePlace: 'Cupboard',
+})
+
+/** No storage place. */
+export const pantrySalt = pantryItem(ids.pantrySalt, 'Salt', { quantity: 1 })
+
+/** Best before yesterday. */
+export const pantryYogurt = pantryItem(ids.pantryYogurt, 'Yoghurt', {
+  quantity: 0,
+  storagePlace: 'Fridge',
+  bestBefore: '2026-12-04',
+  daysUntilExpiry: -1,
+  isExpiringSoon: true,
+})
 const scheduleEvent = (
   id: string,
   title: string,

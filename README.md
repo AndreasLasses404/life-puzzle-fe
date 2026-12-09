@@ -41,15 +41,15 @@ All configuration comes from `VITE_*` variables, validated at startup in `src/sh
 
 `npm run api:sync` fetches the OpenAPI spec from `API_SPEC_URL` (default `http://localhost:5212/swagger/v1/swagger.json`) into `openapi/life-puzzle.json`; `npm run api:types` then regenerates `src/shared/api/schema.d.ts`.
 
-## Live updates (Inköpslista)
+## Realtime updates
 
-Grocery lists update live over SignalR. The app connects to `${VITE_API_BASE_URL}/hubs/households` (no extra variable) while the Inköpslista section is open, joins the household and applies the pushed events to the query cache; after every (re)connect it refetches the lists to catch up. Requirements on the API side:
+Grocery lists (Inköpslista) and the pantry (Skafferi) update live over SignalR. The app opens a single connection to `${VITE_API_BASE_URL}/hubs/households` (no extra variable) per household, from `HouseholdLayout`, so it is live while any page of the household is open (Home included) and is reused when you move between pages. The connection joins the household and carries both the grocery events (`GroceryList*`, `GroceryItem*`) and the pantry events (`PantryItemCreated`, `PantryItemUpdated`, `PantryItemDeleted`). Each section registers its own handlers that apply the events to the query cache (`registerGroceryEventHandlers`, `registerPantryEventHandlers`); after every (re)connect the grocery and pantry queries are refetched to catch up. Expiry status changes with time without any event, so the pantry refetches whenever its page (or Home's attention card) is opened. Requirements on the API side:
 
 - The backend with the household hub (`life-puzzle` branch `feature/pantry`, which includes `feature/grocery-lists`).
 - Its realtime CORS policy must allow this app's origin (with credentials), like the REST policy.
 - One API instance (or a SignalR backplane): subscriptions live in the API process.
 
-The e2e build uses a hub that never pushes anything; live behaviour is covered by the component tests with a fake hub (`src/test/fakeGroceryHub.ts`).
+The e2e build uses a hub that never pushes anything; live behaviour is covered by the component tests with a fake hub (`src/test/fakeHouseholdHub.ts`).
 
 ## Firebase setup
 

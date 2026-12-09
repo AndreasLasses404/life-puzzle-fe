@@ -1,4 +1,8 @@
-import type { GroceryItemResponse, GroceryListResponse } from '@/shared/api/types'
+import type {
+  GroceryItemResponse,
+  GroceryListResponse,
+  PantryItemResponse,
+} from '@/shared/api/types'
 
 /** Hub event payloads that are not REST responses (not in the OpenAPI document). */
 export interface GroceryListDeletedEvent {
@@ -12,12 +16,20 @@ export interface GroceryItemDeletedEvent {
   groceryItemId: string
 }
 
-/** Grocery events pushed by the household hub, by event name. */
-export interface GroceryHubEvents {
+export interface PantryItemDeletedEvent {
+  householdId: string
+  pantryItemId: string
+}
+
+/** Events pushed by the household hub (grocery lists and pantry), by event name. */
+export interface HouseholdHubEvents {
   GroceryListCreated: GroceryListResponse
   GroceryListUpdated: GroceryListResponse
   GroceryListDeleted: GroceryListDeletedEvent
   GroceryItemCreated: GroceryItemResponse
   GroceryItemUpdated: GroceryItemResponse
   GroceryItemDeleted: GroceryItemDeletedEvent
+  PantryItemCreated: PantryItemResponse
+  PantryItemUpdated: PantryItemResponse
+  PantryItemDeleted: PantryItemDeletedEvent
 }

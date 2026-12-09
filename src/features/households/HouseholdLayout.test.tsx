@@ -1,10 +1,23 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Navigate, useParams } from 'react-router-dom'
+import { appRoutes } from '@/app/router'
 import { CurrentMonthRedirect } from '@/features/months/CurrentMonthRedirect'
-import { API_BASE_URL, household, ids, monthDec2026 } from '@/test/msw/fixtures'
-import { page } from '@/test/msw/layoutHandlers'
+import { paths } from '@/shared/routes/paths'
+import { createFakeHouseholdHub } from '@/test/fakeHouseholdHub'
+import {
+  API_BASE_URL,
+  groceryListIcaDetail,
+  household,
+  ids,
+  monthDec2026,
+  pantryMilk,
+} from '@/test/msw/fixtures'
+import { mockGroceryData } from '@/test/msw/groceryHandlers'
+import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
+import { mockPantryData } from '@/test/msw/pantryHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { HouseholdLayout } from './HouseholdLayout'
@@ -122,5 +135,77 @@ describe('HouseholdLayout', () => {
     expect(
       screen.getByText(`probe /hushall/${ids.household}/ekonomi/manad/2026-12`),
     ).toBeInTheDocument()
+  })
+})
+
+describe('HouseholdLayout realtime', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('opens one hub connection for all of the household pages', async () => {
+    mockHouseholdData()
+    mockGroceryData([groceryListIcaDetail])
+    mockPantryData([pantryMilk])
+    let created = 0
+    const hub = createFakeHouseholdHub()
+    renderWithProviders(null, {
+      routes: appRoutes,
+      route: paths.household(ids.household),
+      hub: () => {
+        created += 1
+        return hub
+      },
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Hej Erik' })
+    await waitFor(() => expect(hub.joined).toEqual([ids.household]))
+
+    async function openFromSheet(name: RegExp) {
+      await userEvent.click(screen.getByRole('button', { name: 'Funktioner' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Funktioner' })
+      await userEvent.click(within(sheet).getByRole('link', { name }))
+    }
+    await openFromSheet(/Inköpslista/)
+    expect(await screen.findByRole('list', { name: 'Att köpa' })).toBeInTheDocument()
+    await openFromSheet(/Skafferi/)
+    expect(await screen.findByRole('list', { name: 'Varor' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Hem' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hej Erik' })).toBeInTheDocument()
+
+    expect(created).toBe(1)
+    expect(hub.starts).toBe(1)
+    expect(hub.joined).toEqual([ids.household])
+    expect(hub.stops).toBe(0)
+  })
+
+  it('is live on Home: pantry events reach the attention card', async () => {
+    mockHouseholdData()
+    mockGroceryData([])
+    mockPantryData([])
+    const hub = createFakeHouseholdHub()
+    renderWithProviders(null, {
+      routes: appRoutes,
+      route: paths.household(ids.household),
+      hub: () => hub,
+    })
+    await waitFor(() => expect(hub.joined).toEqual([ids.household]))
+    expect(screen.queryByText('Behöver åtgärd')).toBeNull()
+    mockPantryData([pantryMilk])
+    act(() => hub.emit('PantryItemCreated', pantryMilk))
+    expect(await screen.findByRole('link', { name: /Behöver åtgärd/ })).toBeInTheDocument()
+  })
+
+  it('leaves the household when the layout unmounts', async () => {
+    mockHouseholdData()
+    mockGroceryData([])
+    mockPantryData([])
+    const hub = createFakeHouseholdHub()
+    const view = renderWithProviders(null, {
+      routes: appRoutes,
+      route: paths.household(ids.household),
+      hub: () => hub,
+    })
+    await waitFor(() => expect(hub.joined).toEqual([ids.household]))
+    view.unmount()
+    await waitFor(() => expect(hub.stops).toBe(1))
+    expect(hub.left).toEqual([ids.household])
   })
 })

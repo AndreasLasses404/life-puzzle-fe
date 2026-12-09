@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
 import { appRoutes } from '@/app/router'
 import type { GroceryListDetailResponse } from '@/shared/api/types'
-import { createFakeGroceryHub, type FakeGroceryHub } from '@/test/fakeGroceryHub'
+import { createFakeHouseholdHub, type FakeHouseholdHub } from '@/test/fakeHouseholdHub'
 import {
   API_BASE_URL,
   groceryItemBread,
@@ -24,7 +24,7 @@ import { groceryListKeys } from './api/groceryListKeys'
 const listRoute = `/hushall/${ids.household}/inkopslistor/${ids.groceryListIca}`
 
 function renderList(
-  hub: FakeGroceryHub = createFakeGroceryHub(),
+  hub: FakeHouseholdHub = createFakeHouseholdHub(),
   ica: GroceryListDetailResponse = groceryListIcaDetail,
 ) {
   const store = mockGroceryData([{ ...groceryListSystemet, items: [] }, ica])
@@ -189,7 +189,7 @@ describe('GroceryListPage', () => {
     })
 
     it('shows another shopper and lets the caller take over', async () => {
-      renderList(createFakeGroceryHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
+      renderList(createFakeHouseholdHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
       expect(await screen.findByText('Anna handlar')).toBeInTheDocument()
       const button = await toggleButton()
       expect(button).toBeEnabled()
@@ -259,7 +259,7 @@ describe('GroceryListPage', () => {
         createdAtUtc: `2026-12-02T09:0${id.slice(-1)}:00Z`,
       })
       renderList(
-        createFakeGroceryHub(),
+        createFakeHouseholdHub(),
         withItems([
           item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', 'Tvättmedel', null),
           item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', 'Pasta', 'DryGoods'),
@@ -287,7 +287,7 @@ describe('GroceryListPage', () => {
     })
 
     it('shows the flat list without headings when no unchecked item has a known category', async () => {
-      renderList(createFakeGroceryHub(), withItems([mjolk('Sauces'), groceryItemBread]))
+      renderList(createFakeHouseholdHub(), withItems([mjolk('Sauces'), groceryItemBread]))
       expect(
         await within(await screen.findByRole('list', { name: 'Att köpa' })).findByRole('checkbox', {
           name: 'Mjölk',
@@ -301,7 +301,7 @@ describe('GroceryListPage', () => {
 
     it('keeps the category and pantry link when an item is checked and unchecked', async () => {
       const { store } = renderList(
-        createFakeGroceryHub(),
+        createFakeHouseholdHub(),
         withItems([{ ...mjolk('Dairy'), pantryItemId, pantryQuantity: 2.5 }]),
       )
       const checkbox = await screen.findByRole('checkbox', { name: 'Mjölk' })
@@ -327,7 +327,7 @@ describe('GroceryListPage', () => {
     })
 
     it('sends an unknown category back unchanged on toggle', async () => {
-      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk('Sauces')]))
+      const { store } = renderList(createFakeHouseholdHub(), withItems([mjolk('Sauces')]))
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Mjölk' }))
       await waitFor(() => expect(ica(store)?.items[0].isChecked).toBe(true))
       expect(ica(store)?.items[0].category).toBe('Sauces')
@@ -335,7 +335,7 @@ describe('GroceryListPage', () => {
 
     it('shows the current category in the sheet and keeps it when saving untouched or editing other fields', async () => {
       const { store } = renderList(
-        createFakeGroceryHub(),
+        createFakeHouseholdHub(),
         withItems([{ ...mjolk('drygoods'), pantryItemId, pantryQuantity: 1 }]),
       )
       const dialog = await openMilk()
@@ -355,7 +355,7 @@ describe('GroceryListPage', () => {
     })
 
     it('saves a chosen category and moves the item to its group', async () => {
-      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk(null)]))
+      const { store } = renderList(createFakeHouseholdHub(), withItems([mjolk(null)]))
       const dialog = await openMilk()
       expect(within(dialog).getByRole('combobox', { name: 'Kategori' })).toHaveTextContent(
         'Ingen kategori',
@@ -371,7 +371,7 @@ describe('GroceryListPage', () => {
     })
 
     it('shows the new category before the server replies', async () => {
-      renderList(createFakeGroceryHub(), withItems([mjolk(null)]))
+      renderList(createFakeHouseholdHub(), withItems([mjolk(null)]))
       server.use(
         http.put(
           `${API_BASE_URL}/api/households/${ids.household}/grocery-lists/:listId/items/:itemId`,
@@ -392,7 +392,7 @@ describe('GroceryListPage', () => {
     })
 
     it('"Ingen kategori" clears the category', async () => {
-      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk('Dairy')]))
+      const { store } = renderList(createFakeHouseholdHub(), withItems([mjolk('Dairy')]))
       const dialog = await openMilk()
       expect(within(dialog).getByRole('combobox', { name: 'Kategori' })).toHaveTextContent('Mejeri')
       await pick(dialog, 'Ingen kategori')
@@ -402,7 +402,7 @@ describe('GroceryListPage', () => {
     })
 
     it('keeps an unknown category unless the picker is used', async () => {
-      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk('Sauces')]))
+      const { store } = renderList(createFakeHouseholdHub(), withItems([mjolk('Sauces')]))
       const dialog = await openMilk()
       const picker = within(dialog).getByRole('combobox', { name: 'Kategori' })
       expect(picker).not.toHaveTextContent('Ingen kategori')

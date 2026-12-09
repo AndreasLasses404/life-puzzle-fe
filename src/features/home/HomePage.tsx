@@ -12,6 +12,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { FoodAccountCard } from './components/FoodAccountCard'
 import { GroceryCard } from './components/GroceryCard'
 import { HomeHeader } from './components/HomeHeader'
+import { NeedsAttentionCard } from './components/NeedsAttentionCard'
 import { TodayScheduleCard } from './components/TodayScheduleCard'
 
 /** The household's start screen: this month's money and the grocery list at a glance. */
@@ -52,6 +53,7 @@ export function HomePage() {
         <GroceryCard householdId={householdId} />
         {month && <FoodAccountCard month={month} to={monthPath} />}
       </div>
+      <NeedsAttentionCard householdId={householdId} />
     </div>
   )
 }
