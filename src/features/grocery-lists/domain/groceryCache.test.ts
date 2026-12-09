@@ -6,6 +6,7 @@ import type {
 } from '@/shared/api/types'
 import {
   applyListToDetail,
+  groupByCategory,
   partitionItems,
   removeItem,
   removeList,
@@ -137,5 +138,40 @@ describe('item reducers', () => {
     const c = item('c', '3', { isChecked: true })
     const d = item('d', '4')
     expect(partitionItems([a, b, c, d])).toEqual({ toBuy: [b, d], checked: [a, c] })
+  })
+
+  describe('groupByCategory', () => {
+    it('groups in store order, leaves out empty groups and keeps input order within a group', () => {
+      const items = [
+        item('milk', '1', { category: 'Dairy' }),
+        item('apple', '2', { category: 'Produce' }),
+        item('cheese', '3', { category: 'Dairy' }),
+        item('pen', '4', { category: 'Other' }),
+      ]
+      const groups = groupByCategory(items)
+      expect(groups.map((g) => [g.category, g.label, g.items.map((i) => i.id)])).toEqual([
+        ['Produce', 'Frukt & grönt', ['apple']],
+        ['Dairy', 'Mejeri', ['milk', 'cheese']],
+        ['Other', 'Övrigt', ['pen']],
+      ])
+    })
+
+    it('puts uncategorised and unknown-category items in a last group', () => {
+      const items = [
+        item('a', '1'),
+        item('b', '2', { category: 'Pets' }),
+        item('c', '3', { category: 'bakery' }),
+        item('d', '4', { category: null }),
+      ]
+      const groups = groupByCategory(items)
+      expect(groups.map((g) => [g.category, g.label, g.items.map((i) => i.id)])).toEqual([
+        ['Bakery', 'Bröd', ['c']],
+        [null, 'Utan kategori', ['a', 'b', 'd']],
+      ])
+    })
+
+    it('returns no groups for no items', () => {
+      expect(groupByCategory([])).toEqual([])
+    })
   })
 })

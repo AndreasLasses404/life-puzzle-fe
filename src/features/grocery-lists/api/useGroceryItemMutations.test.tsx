@@ -38,6 +38,9 @@ const milkUpdate = (isChecked: boolean) => ({
   itemId: groceryItemMilk.id,
   name: groceryItemMilk.name,
   quantity: groceryItemMilk.quantity,
+  category: null,
+  pantryItemId: null,
+  pantryQuantity: null,
   isChecked,
 })
 
@@ -153,7 +156,7 @@ describe('item mutations', () => {
     const { result } = renderHook(() => useAddGroceryItem(ids.household, ids.groceryListIca), {
       wrapper,
     })
-    act(() => result.current.mutate({ name: 'Ägg', quantity: null }))
+    act(() => result.current.mutate({ name: 'Ägg', quantity: null, category: null }))
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.error).toBeInstanceOf(ApiError)
     expect((result.current.error as ApiError).errorCode).toBe('GroceryList.Full')
@@ -172,9 +175,20 @@ describe('item mutations', () => {
     const { result } = renderHook(() => useAddGroceryItem(ids.household, ids.groceryListIca), {
       wrapper,
     })
-    act(() => result.current.mutate({ name: 'Ägg', quantity: null }))
+    act(() => result.current.mutate({ name: 'Ägg', quantity: null, category: null }))
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(cached()?.items.map((i) => i.name)).toEqual(['Mjölk', 'Bröd', 'Ägg'])
+  })
+
+  it('update shows the new category before the server replies', async () => {
+    echoPut(100)
+    const { wrapper, cachedItem } = setup()
+    const { result } = renderHook(() => useUpdateGroceryItem(ids.household, ids.groceryListIca), {
+      wrapper,
+    })
+    act(() => result.current.mutate({ ...milkUpdate(false), category: 'Dairy' }))
+    await waitFor(() => expect(cachedItem(groceryItemMilk.id)?.category).toBe('Dairy'))
+    expect(result.current.isPending).toBe(true)
   })
 
   it('hasPendingItemMutation is true only while the PUT is in flight', async () => {

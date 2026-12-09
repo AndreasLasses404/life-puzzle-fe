@@ -8,6 +8,7 @@ import type { GroceryListDetailResponse } from '@/shared/api/types'
 import { createFakeGroceryHub, type FakeGroceryHub } from '@/test/fakeGroceryHub'
 import {
   API_BASE_URL,
+  groceryItemBread,
   groceryItemMilk,
   groceryListIca,
   groceryListIcaDetail,
@@ -221,6 +222,219 @@ describe('GroceryListPage', () => {
       )
       expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
       expect(screen.queryByText('Erik handlar')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('categories', () => {
+    const pantryItemId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+    const withItems = (items: GroceryListDetailResponse['items']): GroceryListDetailResponse => ({
+      ...groceryListIcaDetail,
+      items,
+    })
+    const mjolk = (category: string | null) => ({ ...groceryItemMilk, category })
+    const ica = (store: ReturnType<typeof renderList>['store']) =>
+      store.find((l) => l.id === ids.groceryListIca)
+    const openMilk = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: /^Mjölk/ }))
+      return screen.findByRole('dialog', { name: 'Ändra vara' })
+    }
+    const pick = async (dialog: HTMLElement, option: string) => {
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kategori' }))
+      await userEvent.click(await screen.findByRole('option', { name: option }))
+    }
+    const save = async (dialog: HTMLElement) => {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Ändra vara' })).not.toBeInTheDocument(),
+      )
+    }
+
+    it('groups unchecked items by category in store order, uncategorised last', async () => {
+      const item = (id: string, name: string, category: string | null) => ({
+        ...groceryItemMilk,
+        id,
+        name,
+        category,
+        quantity: null,
+        createdAtUtc: `2026-12-02T09:0${id.slice(-1)}:00Z`,
+      })
+      renderList(
+        createFakeGroceryHub(),
+        withItems([
+          item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', 'Tvättmedel', null),
+          item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', 'Pasta', 'DryGoods'),
+          item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa5', 'Gurka', 'Produce'),
+          item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa6', 'Ketchup', 'Sauces'),
+          item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7', 'Tomat', 'produce'),
+          groceryItemBread,
+        ]),
+      )
+      await screen.findByRole('heading', { level: 1, name: 'ICA' })
+      const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+      expect(headings).toEqual(['Frukt & grönt', 'Skafferi', 'Utan kategori', 'Avbockat (1)'])
+      const names = (list: string) =>
+        within(screen.getByRole('list', { name: list }))
+          .getAllByRole('checkbox')
+          .map((c) => c.getAttribute('aria-label') ?? c.closest('li')?.textContent)
+      expect(names('Frukt & grönt')).toEqual(['Gurka', 'Tomat'])
+      expect(names('Skafferi')).toEqual(['Pasta'])
+      expect(names('Utan kategori')).toEqual(['Tvättmedel', 'Ketchup'])
+      expect(screen.queryByRole('list', { name: 'Att köpa' })).not.toBeInTheDocument()
+      // Ticked items stay flat at the bottom and the count is unchanged.
+      expect(within(ticked()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
+      expect(screen.getByText('5 kvar')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Rensa' })).toBeInTheDocument()
+    })
+
+    it('shows the flat list without headings when no unchecked item has a known category', async () => {
+      renderList(createFakeGroceryHub(), withItems([mjolk('Sauces'), groceryItemBread]))
+      expect(
+        await within(await screen.findByRole('list', { name: 'Att köpa' })).findByRole('checkbox', {
+          name: 'Mjölk',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Utan kategori' })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Avbockat (1)',
+      ])
+    })
+
+    it('keeps the category and pantry link when an item is checked and unchecked', async () => {
+      const { store } = renderList(
+        createFakeGroceryHub(),
+        withItems([{ ...mjolk('Dairy'), pantryItemId, pantryQuantity: 2.5 }]),
+      )
+      const checkbox = await screen.findByRole('checkbox', { name: 'Mjölk' })
+      await userEvent.click(checkbox)
+      await waitFor(() => expect(ica(store)?.items[0].isChecked).toBe(true))
+      expect(ica(store)?.items[0]).toMatchObject({
+        category: 'Dairy',
+        pantryItemId,
+        pantryQuantity: 2.5,
+      })
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Mjölk' }))
+      await waitFor(() => expect(ica(store)?.items[0].isChecked).toBe(false))
+      expect(ica(store)?.items[0]).toMatchObject({
+        category: 'Dairy',
+        pantryItemId,
+        pantryQuantity: 2.5,
+      })
+      expect(
+        within(screen.getByRole('list', { name: 'Mejeri' })).getByRole('checkbox', {
+          name: 'Mjölk',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('sends an unknown category back unchanged on toggle', async () => {
+      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk('Sauces')]))
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Mjölk' }))
+      await waitFor(() => expect(ica(store)?.items[0].isChecked).toBe(true))
+      expect(ica(store)?.items[0].category).toBe('Sauces')
+    })
+
+    it('shows the current category in the sheet and keeps it when saving untouched or editing other fields', async () => {
+      const { store } = renderList(
+        createFakeGroceryHub(),
+        withItems([{ ...mjolk('drygoods'), pantryItemId, pantryQuantity: 1 }]),
+      )
+      const dialog = await openMilk()
+      expect(within(dialog).getByRole('combobox', { name: 'Kategori' })).toHaveTextContent(
+        'Skafferi',
+      )
+      const quantity = within(dialog).getByLabelText('Mängd')
+      await userEvent.clear(quantity)
+      await userEvent.type(quantity, '3 l')
+      await save(dialog)
+      await waitFor(() => expect(ica(store)?.items[0].quantity).toBe('3 l'))
+      expect(ica(store)?.items[0]).toMatchObject({
+        category: 'DryGoods',
+        pantryItemId,
+        pantryQuantity: 1,
+      })
+    })
+
+    it('saves a chosen category and moves the item to its group', async () => {
+      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk(null)]))
+      const dialog = await openMilk()
+      expect(within(dialog).getByRole('combobox', { name: 'Kategori' })).toHaveTextContent(
+        'Ingen kategori',
+      )
+      await pick(dialog, 'Mejeri')
+      await save(dialog)
+      expect(
+        within(screen.getByRole('list', { name: 'Mejeri' })).getByRole('checkbox', {
+          name: 'Mjölk',
+        }),
+      ).toBeInTheDocument()
+      await waitFor(() => expect(ica(store)?.items[0].category).toBe('Dairy'))
+    })
+
+    it('shows the new category before the server replies', async () => {
+      renderList(createFakeGroceryHub(), withItems([mjolk(null)]))
+      server.use(
+        http.put(
+          `${API_BASE_URL}/api/households/${ids.household}/grocery-lists/:listId/items/:itemId`,
+          async () => {
+            await delay('infinite')
+            return HttpResponse.json({})
+          },
+        ),
+      )
+      const dialog = await openMilk()
+      await pick(dialog, 'Dryck')
+      await save(dialog)
+      expect(
+        within(screen.getByRole('list', { name: 'Dryck' })).getByRole('checkbox', {
+          name: 'Mjölk',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('"Ingen kategori" clears the category', async () => {
+      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk('Dairy')]))
+      const dialog = await openMilk()
+      expect(within(dialog).getByRole('combobox', { name: 'Kategori' })).toHaveTextContent('Mejeri')
+      await pick(dialog, 'Ingen kategori')
+      await save(dialog)
+      await waitFor(() => expect(ica(store)?.items[0].category).toBeNull())
+      expect(screen.queryByRole('heading', { name: 'Mejeri' })).not.toBeInTheDocument()
+    })
+
+    it('keeps an unknown category unless the picker is used', async () => {
+      const { store } = renderList(createFakeGroceryHub(), withItems([mjolk('Sauces')]))
+      const dialog = await openMilk()
+      const picker = within(dialog).getByRole('combobox', { name: 'Kategori' })
+      expect(picker).not.toHaveTextContent('Ingen kategori')
+      expect(picker).not.toHaveTextContent('Sauces')
+      await userEvent.click(picker)
+      expect(screen.queryByRole('option', { selected: true })).not.toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      await userEvent.clear(within(dialog).getByLabelText('Vara'))
+      await userEvent.type(within(dialog).getByLabelText('Vara'), 'Mjölk 3%')
+      await save(dialog)
+      await waitFor(() => expect(ica(store)?.items[0].name).toBe('Mjölk 3%'))
+      expect(ica(store)?.items[0].category).toBe('Sauces')
+    })
+
+    it('adds an item with a category and resets the select to none', async () => {
+      const { store } = renderList()
+      const name = await screen.findByLabelText('Vara')
+      const select = screen.getByRole('combobox', { name: 'Kategori' })
+      await userEvent.type(name, 'Ost')
+      await userEvent.click(select)
+      await userEvent.click(await screen.findByRole('option', { name: 'Mejeri' }))
+      expect(select).toHaveTextContent('Mejeri')
+      await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
+      expect(await screen.findByRole('list', { name: 'Mejeri' })).toBeInTheDocument()
+      await waitFor(() => expect(name).toHaveFocus())
+      expect(select).not.toHaveTextContent('Mejeri')
+      expect(ica(store)?.items.at(-1)).toMatchObject({ name: 'Ost', category: 'Dairy' })
+
+      await userEvent.type(name, 'Kaffe')
+      await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
+      await waitFor(() => expect(ica(store)?.items.at(-1)).toMatchObject({ name: 'Kaffe' }))
+      expect(ica(store)?.items.at(-1)?.category).toBeNull()
     })
   })
 

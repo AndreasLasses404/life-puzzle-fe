@@ -18,10 +18,28 @@ describe('groceryItemSchema', () => {
 
   it('trims and sends a blank quantity as null', () => {
     const values = groceryItemSchema.parse({ name: ' Mjölk ', quantity: ' ' })
-    expect(toItemBody(values)).toEqual({ name: 'Mjölk', quantity: null })
+    expect(toItemBody(values)).toEqual({ name: 'Mjölk', quantity: null, category: null })
     expect(toItemBody(groceryItemSchema.parse({ name: 'Ägg', quantity: ' 12 ' }))).toEqual({
       name: 'Ägg',
       quantity: '12',
+      category: null,
     })
+  })
+
+  it('sends a chosen category by its name', () => {
+    const values = groceryItemSchema.parse({ name: 'Mjölk', quantity: '', category: 'Dairy' })
+    expect(toItemBody(values)).toEqual({ name: 'Mjölk', quantity: null, category: 'Dairy' })
+  })
+
+  it('sends empty or "none" as a null category', () => {
+    for (const category of ['', 'none']) {
+      const values = groceryItemSchema.parse({ name: 'Mjölk', quantity: '', category })
+      expect(toItemBody(values).category).toBeNull()
+    }
+  })
+
+  it('rejects an unknown category', () => {
+    expect(firstMessage({ name: 'Mjölk', quantity: '', category: 'Pets' })).not.toBeNull()
+    expect(firstMessage({ name: 'Mjölk', quantity: '', category: 'dairy' })).not.toBeNull()
   })
 })
