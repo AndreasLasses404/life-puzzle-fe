@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B4A8B;text-decoration:none}a:hover{color:#1F3570}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F8F1EC; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1E2F5C; overflow: hidden; position: relative">
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 28px 20px 24px; overflow-y: auto">
+    <header style="display: flex; justify-content: space-between; align-items: center">
+      <div>
+        <p style="margin: 0; font-size: 13px; color: #5E6378; font-weight: 500">Saturday 5 December</p>
+        <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px">Hi Alex</h1>
+      </div>
+      <div style="display: flex">
+        <span style="width: 34px; height: 34px; border-radius: 50%; background: #2B4A8B; color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #F8F1EC">A</span>
+        <span style="width: 34px; height: 34px; border-radius: 50%; background: #A8564F; color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #F8F1EC; margin-left: -10px">M</span>
+        <span style="width: 34px; height: 34px; border-radius: 50%; background: #8A6420; color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #F8F1EC; margin-left: -10px">E</span>
+      </div>
+    </header>
+
+    <a href="Budget.dc.html" style="display: block; background: #1E2F5C; color: #fff; border-radius: 20px; padding: 18px">
+      <span style="font-size: 13px; color: #C9D2EA; font-weight: 500">You keep in December</span>
+      <p style="margin: 4px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px">17 245 kr</p>
+      <p style="margin: 2px 0 0; font-size: 13px; color: #C9D2EA">Same as Mira, after expenses and food</p>
+      <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div style="background: #2B3F75; border-radius: 12px; padding: 10px 12px">
+          <div style="font-size: 12px; color: #C9D2EA">Mira sends you</div>
+          <div style="font-size: 16px; font-weight: 800; color: #E6BE74">3 485 kr</div>
+        </div>
+        <div style="background: #2B3F75; border-radius: 12px; padding: 10px 12px">
+          <div style="font-size: 12px; color: #C9D2EA">You send food acct.</div>
+          <div style="font-size: 16px; font-weight: 800; color: #E6BE74">3 000 kr</div>
+        </div>
+      </div>
+    </a>
+
+    <section style="background: #fff; border-radius: 20px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 700">Where your income goes</h2>
+        <span style="font-size: 13px; color: #5E6378">32 000 kr</span>
+      </div>
+      <div role="img" aria-label="Income 32 000 kr: expenses 15 240, food account 3 000, left 13 760" style="display: flex; gap: 2px; height: 14px">
+        <span title="Expenses 15 240 kr (48%)" style="width: 47.6%; background: #5570B8; border-radius: 4px 0 0 4px"></span>
+        <span title="Food account 3 000 kr (9%)" style="width: 9.4%; background: #C8963A"></span>
+        <span title="Left 13 760 kr (43%)" style="flex: 1; background: #B85A72; border-radius: 0 4px 4px 0"></span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+        <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5570B8"></span><span style="flex: 1">Your expenses</span><b>15 240 kr</b><span style="width: 36px; text-align: right; color: #5E6378">48%</span></div>
+        <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #C8963A"></span><span style="flex: 1">Food account</span><b>3 000 kr</b><span style="width: 36px; text-align: right; color: #5E6378">9%</span></div>
+        <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #B85A72"></span><span style="flex: 1">Left before transfer</span><b>13 760 kr</b><span style="width: 36px; text-align: right; color: #5E6378">43%</span></div>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <a href="Groceries.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 18px; padding: 14px; color: #1E2F5C">
+        <span style="font-size: 12px; color: #5E6378; font-weight: 600">Groceries</span>
+        <span style="font-size: 22px; font-weight: 800">5 left</span>
+        <span style="height: 6px; border-radius: 3px; background: #F0E4DE; overflow: hidden; margin: 4px 0"><span style="display: block; width: 37.5%; height: 100%; background: #2B4A8B; border-radius: 3px"></span></span>
+        <span style="font-size: 12px; color: #5E6378">3 of 8 bought · Mira shopping</span>
+      </a>
+      <a href="Pantry.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 18px; padding: 14px; color: #1E2F5C">
+        <span style="font-size: 12px; color: #5E6378; font-weight: 600">Pantry</span>
+        <span style="font-size: 22px; font-weight: 800">2 alerts</span>
+        <span style="display: flex; gap: 4px; margin: 4px 0"><span style="width: 8px; height: 8px; border-radius: 50%; background: #A8564F"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #E0B45E"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #E3D3CC"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #E3D3CC"></span></span>
+        <span style="font-size: 12px; color: #5E6378">9 items tracked</span>
+      </a>
+      <a href="Budget.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 18px; padding: 14px; color: #1E2F5C">
+        <span style="font-size: 12px; color: #5E6378; font-weight: 600">Food account</span>
+        <span style="font-size: 22px; font-weight: 800">6 000 kr</span>
+        <span style="font-size: 12px; color: #5E6378">per month · 3 000 kr each</span>
+      </a>
+      <a href="Budget.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 18px; padding: 14px; color: #1E2F5C">
+        <span style="font-size: 12px; color: #5E6378; font-weight: 600">Household income</span>
+        <span style="font-size: 22px; font-weight: 800">58 500 kr</span>
+        <span style="font-size: 12px; color: #5E6378">2 earners · 18 010 kr expenses</span>
+      </a>
+    </div>
+
+    <section style="background: #fff; border-radius: 20px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+      <h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 700">Needs attention</h2>
+      <a href="Pantry.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; color: #1E2F5C; border-bottom: 1px solid #F3EAE5">
+        <span style="font-size: 11px; font-weight: 700; color: #fff; background: #A8564F; border-radius: 6px; padding: 3px 7px">Expires</span>
+        <span style="flex: 1; font-size: 14px">Yoghurt, tomorrow</span>
+        <span style="font-size: 12px; color: #5E6378">Fridge</span>
+      </a>
+      <a href="Pantry.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; color: #1E2F5C; border-bottom: 1px solid #F3EAE5">
+        <span style="font-size: 11px; font-weight: 700; color: #5C4210; background: #FBEBC8; border-radius: 6px; padding: 3px 7px">Low</span>
+        <span style="flex: 1; font-size: 14px">Rice, about 1 meal left</span>
+        <span style="font-size: 12px; color: #5E6378">Cupboard</span>
+      </a>
+      <a href="Budget.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; color: #1E2F5C">
+        <span style="font-size: 11px; font-weight: 700; color: #1F3570; background: #E6ECF8; border-radius: 6px; padding: 3px 7px">To do</span>
+        <span style="flex: 1; font-size: 14px">Send 3 000 kr to food account</span>
+      </a>
+    </section>
+  </div>
+
+  <div aria-hidden="{{sheetHidden}}" style="position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: {{sheetPointer}}; visibility: {{sheetVis}}; transition: visibility 0s linear {{sheetVisDelay}}">
+    <div style="position: absolute; inset: 0; background: rgba(30, 47, 92, 0.6); opacity: {{backdropOpacity}}; transition: opacity 280ms ease"></div>
+    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; transform: translateY({{sheetY}}); transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1)">
+      <button type="button" aria-label="Close features" onClick="{{closeMenu}}" style="height: 44px; flex: none; border: 0; background: transparent"></button>
+      <div role="dialog" aria-label="Features" style="flex: 1; background: #F8F1EC; border-radius: 28px 28px 0 0; display: flex; flex-direction: column; gap: 12px; padding: 10px 20px 108px; overflow: hidden">
+        <span aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #E3D3CC"></span>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <h2 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px">Features</h2>
+          <button type="button" aria-label="Close" onClick="{{closeMenu}}" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #1E2F5C; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <label style="display: flex; align-items: center; gap: 10px; height: 46px; background: #fff; border: 1px solid #EDE2DC; border-radius: 14px; padding: 0 14px">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6378" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg>
+          <input aria-label="Search features" placeholder="Search features" style="flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: #1E2F5C; min-width: 0">
+        </label>
+        <h3 style="margin: 4px 0 0; font-size: 12px; font-weight: 700; color: #5E6378; text-transform: uppercase; letter-spacing: 0.8px">Your household</h3>
+        <a href="Budget.dc.html" style="display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 20px; padding: 12px 14px; color: #1E2F5C; box-shadow: none">
+          <span style="width: 48px; height: 48px; border-radius: 15px; background: #1E2F5C; color: #E6BE74; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="6" width="18" height="14" rx="2"></rect><path d="M16 13h2M3 10h18"></path></svg></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px; font-weight: 800">Budget</span>
+            <span style="font-size: 13px; color: #5E6378">Mira sends you 3 485 kr</span>
+          </span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6378" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+        <a href="Schedule.dc.html" style="display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 20px; padding: 12px 14px; color: #1E2F5C; box-shadow: none">
+          <span style="width: 48px; height: 48px; border-radius: 15px; background: #E3E9F6; color: #2B4A8B; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px; font-weight: 800">Schedule</span>
+            <span style="font-size: 13px; color: #5E6378">Dinner at grandma’s at 18:00</span>
+          </span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6378" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+        <a href="Groceries.dc.html" style="display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 20px; padding: 12px 14px; color: #1E2F5C; box-shadow: none">
+          <span style="width: 48px; height: 48px; border-radius: 15px; background: #FBEBC8; color: #5C4210; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h2l2.4 11h11l2-8H6.2"></path><circle cx="9" cy="19.5" r="1.3"></circle><circle cx="17" cy="19.5" r="1.3"></circle></svg></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px; font-weight: 800">Groceries</span>
+            <span style="font-size: 13px; color: #5E6378">5 items left · Mira is shopping</span>
+          </span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6378" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+        <a href="Pantry.dc.html" style="display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 20px; padding: 12px 14px; color: #1E2F5C; box-shadow: none">
+          <span style="width: 48px; height: 48px; border-radius: 15px; background: #F4E3DF; color: #A8564F; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"></path><path d="M4 7.5 12 12l8-4.5M12 12v9"></path></svg></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px; font-weight: 800">Pantry</span>
+            <span style="font-size: 13px; color: #5E6378">Yoghurt expires tomorrow</span>
+          </span><span aria-label="2 alerts" style="min-width: 24px; height: 24px; border-radius: 12px; background: #A8564F; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6378" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+        <h3 style="margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #5E6378; text-transform: uppercase; letter-spacing: 0.8px">Coming soon</h3>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border: 1.5px dashed #E3D3CC; border-radius: 18px; color: #5E6378">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14M7 11V7a5 5 0 0 1 10 0v4M6 11l1 9h10l1-9"></path></svg>
+            <span style="font-size: 13px; font-weight: 700">Meal plan</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border: 1.5px dashed #E3D3CC; border-radius: 18px; color: #5E6378">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"></path></svg>
+            <span style="font-size: 13px; font-weight: 700">Chores</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="position: relative; z-index: 2; display: flex; justify-content: space-around; align-items: flex-end; background: #fff; border-top: 1px solid #EDE2DC; padding: 6px 8px 22px">
+    <a href="Main.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 88px; padding: 6px 0; color: #2B4A8B; font-size: 11px; font-weight: 700"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <button type="button" onClick="{{toggleMenu}}" aria-label="Features" aria-expanded="{{menuExpanded}}" aria-haspopup="dialog" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 88px; padding: 6px 0; color: #5E6378; font-size: 11px; font-weight: 600; border: 0; background: transparent; font-family: inherit; min-height: 44px">
+      <span style="width: 52px; height: 52px; margin-top: -26px; border-radius: 50%; background: {{fabBg}}; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(30, 47, 92, 0.28); border: 4px solid #fff; transform: rotate({{fabRotate}}); transition: transform 300ms ease, background 200ms ease">
+        <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></sc-if>
+        <sc-if value="{{menuClosed}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"></rect></svg></sc-if>
+      </span></button>
+    <a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 88px; padding: 6px 0; color: #5E6378; font-size: 11px; font-weight: 600"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>Settings</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const open = !!(this.state && this.state.menuOpen);
+    return Object.assign({}, this.baseVals(), {
+      menuOpen: open, menuClosed: !open, menuExpanded: open ? 'true' : 'false', fabBg: open ? '#A8564F' : '#2B4A8B',
+      sheetY: open ? '0%' : '100%', backdropOpacity: open ? 1 : 0, sheetPointer: open ? 'auto' : 'none', sheetVis: open ? 'visible' : 'hidden', sheetVisDelay: open ? '0s' : '340ms', sheetHidden: open ? 'false' : 'true', fabRotate: open ? '90deg' : '0deg',
+      toggleMenu: () => this.setState({ menuOpen: !open }), closeMenu: () => this.setState({ menuOpen: false })
+    });
+  }
+  baseVals() { return {}; }
+}
+</script>
+</body>
+</html>
