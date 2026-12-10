@@ -1,0 +1,93 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Budget.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Budget",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Groceries.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Groceries",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Home",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Pantry.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Pantry",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Schedule.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Schedule",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "Settings.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Settings",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-05T09:08:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "shape-mlwh8m"
+  ],
+  "notes": {
+    "shape-mlwh8m": {
+      "h": 120,
+      "kind": "rect",
+      "w": 120,
+      "x": 282,
+      "y": 1769
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 2740,
+      "text": "Family organizer: core screens",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Budget.dc.html",
+    "Schedule.dc.html",
+    "Groceries.dc.html",
+    "Pantry.dc.html",
+    "Settings.dc.html"
+  ],
+  "pages": [],
+  "title": "Family organizing app prototype"
+}
