@@ -36,10 +36,13 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 /** In-memory backend: household Hemma with Erik + Anna and December 2026. POSTs show up in later GETs. */
-export async function mockApi(target: Page) {
+export async function mockApi(
+  target: Page,
+  { groceryLists: initialLists = [] }: { groceryLists?: GroceryListDetailResponse[] } = {},
+) {
   const months: MonthDetailResponse[] = [structuredClone(monthDec2026) as MonthDetailResponse]
   const base = `/api/households/${household.id}`
-  const groceryLists: GroceryListDetailResponse[] = []
+  const groceryLists: GroceryListDetailResponse[] = structuredClone(initialLists)
 
   await target.route(`${API}/api/**`, async (route) => {
     const request = route.request()

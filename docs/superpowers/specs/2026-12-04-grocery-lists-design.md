@@ -21,7 +21,13 @@ scope.
 
 ## Non-goals
 
-- Pantry, recipes, categories/aisle sorting, reordering items by drag, item assignment to people.
+- Pantry, recipes, categories/aisle sorting, item assignment to people.
+
+> **Update:** reordering unticked items is now supported: drag a ⠿ handle (mouse or touch), or use
+> the keyboard (Space/Enter to pick up and drop, arrows to move, Escape to cancel), to move an item
+> inside its category or into another shown category. The order is saved per category through
+> `MoveGroceryItem` and synced to other devices with `GroceryItemsReordered`. Reordering the
+> categories themselves is still out of scope (they keep the fixed store order).
 - Offline editing (queueing changes while offline). Reads may show cached data; writes need a
   connection.
 - Showing who changed what, or presence ("Anna is viewing").

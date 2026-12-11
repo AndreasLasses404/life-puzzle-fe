@@ -1,10 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '@/app/queryClient'
 import { appRoutes } from '@/app/router'
-import type { GroceryListDetailResponse } from '@/shared/api/types'
+import type { GroceryItemResponse, GroceryListDetailResponse } from '@/shared/api/types'
 import { createFakeHouseholdHub, type FakeHouseholdHub } from '@/test/fakeHouseholdHub'
 import {
   API_BASE_URL,
@@ -526,5 +526,257 @@ describe('GroceryListPage', () => {
       expect(store.map((l) => l.name)).toEqual(['Systemet'])
       expect(screen.queryByText('Listan togs bort.')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('GroceryListPage drag and drop', () => {
+  let count = 0
+  const dnd = (
+    name: string,
+    category: string | null,
+    position: number,
+    overrides: Partial<GroceryItemResponse> = {},
+  ): GroceryItemResponse => ({
+    ...groceryItemMilk,
+    id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(++count).padStart(12, '0')}`,
+    name,
+    category,
+    position,
+    quantity: null,
+    createdAtUtc: `2026-12-02T09:${String(10 + count).padStart(2, '0')}:00Z`,
+    ...overrides,
+  })
+  const withItems = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
+    ...groceryListIcaDetail,
+    items,
+  })
+  const names = (list: string) =>
+    within(screen.getByRole('list', { name: list }))
+      .getAllByRole('checkbox')
+      .map((c) => c.getAttribute('aria-label'))
+  const handle = (name: string) => screen.getByRole('button', { name: `Flytta ${name}` })
+  const positionUrl = new RegExp(`/grocery-lists/[^/]+/items/[^/]+/position$`)
+  /** The bodies of the MoveGroceryItem requests sent. */
+  const moveRequests = () => {
+    const bodies: unknown[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'PUT' && positionUrl.test(new URL(request.url).pathname))
+        void request
+          .clone()
+          .json()
+          .then((body: unknown) => bodies.push(body))
+    })
+    return bodies
+  }
+  const announcement = () => document.querySelector('[aria-live="assertive"]')?.textContent
+
+  beforeEach(() => {
+    localStorage.clear()
+    mockHouseholdData()
+  })
+  afterEach(() => server.events.removeAllListeners())
+
+  const dairy = () => [dnd('Mjölk', 'Dairy', 0), dnd('Ost', 'Dairy', 1), dnd('Yoghurt', 'Dairy', 2)]
+
+  it('gives every unticked item a handle and the Avbockat section none', async () => {
+    renderList(
+      createFakeHouseholdHub(),
+      withItems([...dairy(), dnd('Gurka', 'Produce', 0), groceryItemBread]),
+    )
+    await screen.findByRole('heading', { name: 'Mejeri' })
+    expect(screen.getAllByRole('button', { name: /^Flytta / }).map((b) => b.ariaLabel)).toEqual([
+      'Flytta Gurka',
+      'Flytta Mjölk',
+      'Flytta Ost',
+      'Flytta Yoghurt',
+    ])
+    expect(handle('Mjölk')).toHaveStyle({ touchAction: 'none' })
+    expect(within(ticked()).queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Flytta Bröd/ })).not.toBeInTheDocument()
+  })
+
+  it('shows handles in the flat list too', async () => {
+    renderList(createFakeHouseholdHub(), withItems([dnd('Mjölk', null, 0), groceryItemBread]))
+    await within(await screen.findByRole('list', { name: 'Att köpa' })).findByRole('checkbox', {
+      name: 'Mjölk',
+    })
+    expect(handle('Mjölk')).toBeInTheDocument()
+  })
+
+  it('keyboard: moves an item up inside its category, announces and saves the server index', async () => {
+    const [mjolk, ost, yoghurt] = dairy()
+    const { store } = renderList(
+      createFakeHouseholdHub(),
+      // A ticked item sits between the unticked ones: it counts in the server group.
+      withItems([
+        mjolk,
+        dnd('Smör', 'Dairy', 1, { isChecked: true }),
+        { ...ost, position: 2 },
+        { ...yoghurt, position: 3 },
+      ]),
+    )
+    const requests = moveRequests()
+    await screen.findByRole('heading', { name: 'Mejeri' })
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+    handle('Yoghurt').focus()
+    await userEvent.keyboard(' ')
+    expect(announcement()).toContain('Yoghurt vald, plats 3 av 3 i Mejeri')
+    expect(screen.queryByRole('textbox', { name: 'Vara' })).not.toBeInTheDocument()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(announcement()).toBe('Yoghurt, plats 2 av 3 i Mejeri')
+    // Nothing is saved or reordered until the drop.
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+    await userEvent.keyboard('{Enter}')
+    expect(announcement()).toBe('Yoghurt flyttad, plats 2 av 3 i Mejeri')
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Yoghurt', 'Ost'])
+    await waitFor(() => expect(handle('Yoghurt')).toHaveFocus())
+    expect(screen.getByRole('textbox', { name: 'Vara' })).toBeVisible()
+    await waitFor(() => expect(requests).toEqual([{ category: 'Dairy', position: 2 }]))
+    await waitFor(() =>
+      expect(
+        store[1].items.filter((i) => i.category === 'Dairy').map((i) => `${i.name}:${i.position}`),
+      ).toEqual(expect.arrayContaining(['Mjölk:0', 'Smör:1', 'Yoghurt:2', 'Ost:3'])),
+    )
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Yoghurt', 'Ost'])
+  })
+
+  it('keyboard: moves an item into the neighbouring category and sends its value and index', async () => {
+    const { store } = renderList(
+      createFakeHouseholdHub(),
+      withItems([
+        dnd('Gurka', 'Produce', 0),
+        dnd('Äpple', 'Produce', 1),
+        dnd('Mjölk', 'Dairy', 0),
+        dnd('Ost', 'Dairy', 1),
+      ]),
+    )
+    const requests = moveRequests()
+    await screen.findByRole('heading', { name: 'Mejeri' })
+    handle('Mjölk').focus()
+    await userEvent.keyboard('{Enter}{ArrowUp}')
+    expect(announcement()).toBe('Mjölk, plats 3 av 3 i Frukt & grönt')
+    await userEvent.keyboard('{ArrowUp}')
+    expect(announcement()).toBe('Mjölk, plats 2 av 3 i Frukt & grönt')
+    await userEvent.keyboard('{Enter}')
+    expect(names('Frukt & grönt')).toEqual(['Gurka', 'Mjölk', 'Äpple'])
+    expect(names('Mejeri')).toEqual(['Ost'])
+    await waitFor(() => expect(requests).toEqual([{ category: 'Produce', position: 1 }]))
+    await waitFor(() => expect(handle('Mjölk')).toHaveFocus())
+    await waitFor(() =>
+      expect(store[1].items.map((i) => `${i.name}:${i.category}:${i.position}`).sort()).toEqual([
+        'Gurka:Produce:0',
+        'Mjölk:Produce:1',
+        'Ost:Dairy:0',
+        'Äpple:Produce:2',
+      ]),
+    )
+    expect(names('Frukt & grönt')).toEqual(['Gurka', 'Mjölk', 'Äpple'])
+  })
+
+  it('keyboard: moving into Utan kategori sends null', async () => {
+    renderList(
+      createFakeHouseholdHub(),
+      withItems([
+        dnd('Mjölk', 'Dairy', 0),
+        dnd('Ost', 'Dairy', 1),
+        dnd('Tvättmedel', null, 0),
+        dnd('Såpa', null, 1),
+      ]),
+    )
+    const requests = moveRequests()
+    await screen.findByRole('heading', { name: 'Utan kategori' })
+    handle('Mjölk').focus()
+    await userEvent.keyboard(' {ArrowDown}{ArrowDown}')
+    expect(announcement()).toBe('Mjölk, plats 1 av 3 i Utan kategori')
+    await userEvent.keyboard(' ')
+    expect(names('Utan kategori')).toEqual(['Mjölk', 'Tvättmedel', 'Såpa'])
+    await waitFor(() => expect(requests).toEqual([{ category: null, position: 0 }]))
+  })
+
+  it('keyboard: a move inside the flat list keeps the raw category', async () => {
+    renderList(
+      createFakeHouseholdHub(),
+      withItems([dnd('Ketchup', 'Sauces', 0), dnd('Senap', 'Sauces', 1)]),
+    )
+    const requests = moveRequests()
+    await screen.findByRole('list', { name: 'Att köpa' })
+    handle('Senap').focus()
+    await userEvent.keyboard(' {ArrowUp}')
+    expect(announcement()).toBe('Senap, plats 1 av 2')
+    await userEvent.keyboard('{Enter}')
+    expect(names('Att köpa')).toEqual(['Senap', 'Ketchup'])
+    await waitFor(() => expect(requests).toEqual([{ category: 'Sauces', position: 0 }]))
+  })
+
+  it('keyboard: the top of the list stops, and putting the item back sends nothing', async () => {
+    renderList(createFakeHouseholdHub(), withItems(dairy()))
+    const requests = moveRequests()
+    await screen.findByRole('list', { name: 'Mejeri' })
+    handle('Mjölk').focus()
+    await userEvent.keyboard(' {ArrowUp}{ArrowDown}{ArrowUp}{Enter}')
+    expect(announcement()).toBe('Mjölk ligger kvar, plats 1 av 3 i Mejeri')
+    // Give a request the chance to show up before asserting there is none.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(requests).toEqual([])
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+  })
+
+  it('keyboard: Escape cancels without a request and brings the form back', async () => {
+    renderList(createFakeHouseholdHub(), withItems([...dairy(), dnd('Gurka', 'Produce', 0)]))
+    const requests = moveRequests()
+    await screen.findByRole('heading', { name: 'Mejeri' })
+    handle('Mjölk').focus()
+    await userEvent.keyboard(' {ArrowDown}{ArrowDown}')
+    expect(announcement()).toBe('Mjölk, plats 3 av 3 i Mejeri')
+    await userEvent.keyboard('{Escape}')
+    expect(announcement()).toBe('Flytten avbröts, Mjölk ligger kvar, plats 1 av 3 i Mejeri')
+    expect(handle('Mjölk')).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Vara' })).toBeVisible()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(requests).toEqual([])
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+  })
+
+  it('a failed move restores the previous order of both categories and shows a toast', async () => {
+    renderList(
+      createFakeHouseholdHub(),
+      withItems([dnd('Gurka', 'Produce', 0), dnd('Mjölk', 'Dairy', 0), dnd('Ost', 'Dairy', 1)]),
+    )
+    server.use(
+      http.put(positionUrl, async () => {
+        await delay(100)
+        return HttpResponse.json({ status: 500 }, { status: 500 })
+      }),
+    )
+    await screen.findByRole('heading', { name: 'Mejeri' })
+    handle('Mjölk').focus()
+    await userEvent.keyboard(' {ArrowUp}{Enter}')
+    // The optimistic order shows first ...
+    await waitFor(() => expect(names('Frukt & grönt')).toEqual(['Gurka', 'Mjölk']))
+    expect(names('Mejeri')).toEqual(['Ost'])
+    // ... then the failure puts both categories back.
+    expect(await screen.findByText('Något gick fel. Försök igen.')).toBeInTheDocument()
+    await waitFor(() => expect(names('Mejeri')).toEqual(['Mjölk', 'Ost']))
+    expect(names('Frukt & grönt')).toEqual(['Gurka'])
+  })
+
+  it('does not tick or open an item right after a drop', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T10:00:00Z') })
+    try {
+      renderList(createFakeHouseholdHub(), withItems(dairy()))
+      await screen.findByRole('list', { name: 'Mejeri' })
+      handle('Mjölk').focus()
+      await userEvent.keyboard(' {ArrowDown}{Enter}')
+      vi.setSystemTime(new Date('2026-12-05T10:00:00.200Z'))
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Mjölk' }))
+      await userEvent.click(screen.getByRole('button', { name: /^Mjölk/ }))
+      expect(screen.queryByRole('dialog', { name: 'Ändra vara' })).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Mjölk' })).not.toBeChecked()
+      vi.setSystemTime(new Date('2026-12-05T10:00:00.400Z'))
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Mjölk' }))
+      expect(screen.getByRole('checkbox', { name: 'Mjölk' })).toBeChecked()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

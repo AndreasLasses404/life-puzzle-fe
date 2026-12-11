@@ -151,6 +151,19 @@ export function useMoveGroceryItem(householdId: string, listId: string) {
   const api = useApi()
   const cache = useItemCache(householdId, listId)
   const pending = (id: string) => hasPendingItemMutation(cache.queryClient, householdId, listId, id)
+  // A move renumbers whole groups, so a response (or a rollback) is only current while no later move
+  // of the list exists, whichever item it was for.
+  const newestMove = () =>
+    Math.max(
+      0,
+      ...cache.queryClient
+        .getMutationCache()
+        .findAll({ mutationKey: cache.mutationKey })
+        .filter(
+          (m) => (m.state.variables as { position?: number } | undefined)?.position !== undefined,
+        )
+        .map((m) => m.mutationId),
+    )
   return useMutation({
     mutationKey: cache.mutationKey,
     mutationFn: async ({ itemId, ...body }: MoveItemVariables) =>
@@ -162,6 +175,7 @@ export function useMoveGroceryItem(householdId: string, listId: string) {
       ),
     onMutate: async ({ itemId, category, position }) => {
       const change = cache.latestChange(itemId)
+      const move = newestMove()
       const items =
         cache.queryClient.getQueryData<GroceryListDetailResponse>(
           groceryListKeys.detail(householdId, listId),
@@ -172,9 +186,10 @@ export function useMoveGroceryItem(householdId: string, listId: string) {
         : [itemId]
       const previous = await cache.begin(ids)
       cache.update((d) => applyMove(d, itemId, category, position))
-      return { previous, change }
+      return { previous, change, move }
     },
     onSuccess: ({ items }, { itemId }, context) => {
+      if (newestMove() !== context.move) return
       const own = cache.latestChange(itemId) === context.change
       for (const item of items) {
         if (item.id === itemId ? own : !pending(item.id))
@@ -183,6 +198,13 @@ export function useMoveGroceryItem(householdId: string, listId: string) {
     },
     onError: (error, { itemId }, context) => {
       if (!context || cache.latestChange(itemId) !== context.change) return
+      if (newestMove() !== context.move) {
+        // Later moves were applied on top of this one: only the server knows how the groups stand.
+        void cache.queryClient.invalidateQueries({
+          queryKey: groceryListKeys.detail(householdId, listId),
+        })
+        return
+      }
       cache.restore(
         context.previous.filter((i) => i.id === itemId || !pending(i.id)),
         error,

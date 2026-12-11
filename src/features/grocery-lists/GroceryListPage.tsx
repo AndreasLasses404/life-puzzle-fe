@@ -192,7 +192,7 @@ function GroceryListView({
           data-catzone={groups[0] ? groupKey(groups[0]) : 'none'}
           className="divide-y divide-secondary rounded-[20px] bg-card px-3"
         >
-          {toBuy.map(renderRow)}
+          {groups.flatMap((group) => group.items).map(renderRow)}
         </ul>
       )}
       {checked.length > 0 && (
