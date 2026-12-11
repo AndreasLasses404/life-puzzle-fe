@@ -12,6 +12,7 @@ import {
   groceryItemMilk,
   groceryListIca,
   groceryListIcaDetail,
+  detailOf,
   groceryListSystemet,
   ids,
 } from '@/test/msw/fixtures'
@@ -27,7 +28,7 @@ function renderList(
   hub: FakeHouseholdHub = createFakeHouseholdHub(),
   ica: GroceryListDetailResponse = groceryListIcaDetail,
 ) {
-  const store = mockGroceryData([{ ...groceryListSystemet, items: [] }, ica])
+  const store = mockGroceryData([detailOf(groceryListSystemet, []), ica])
   const queryClient = createQueryClient({ queryRetry: 0 })
   renderWithProviders(null, { routes: appRoutes, route: listRoute, hub: () => hub, queryClient })
   /** Joined, and the catch-up refetch that follows joining has landed. */
@@ -134,7 +135,7 @@ describe('GroceryListPage', () => {
   })
 
   it('a list that 404s is dropped from the lists so the section does not bounce back to it', async () => {
-    mockGroceryData([{ ...groceryListSystemet, items: [] }])
+    mockGroceryData([detailOf(groceryListSystemet, [])])
     let icaRequests = 0
     server.use(
       http.get(
@@ -654,8 +655,19 @@ describe('GroceryListPage drag and drop', () => {
     createdAtUtc: `2026-12-02T09:${String(10 + count).padStart(2, '0')}:00Z`,
     ...overrides,
   })
+  /** The id the list gives the category with that name. */
+  const categoryId = (name: string) => `category-${name}`
+  /** ICA with these items and a category for each category name they use. */
   const withItems = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
     ...groceryListIcaDetail,
+    categories: [...new Set(items.flatMap((i) => (i.category ? [i.category] : [])))].map(
+      (name, position) => ({
+        id: categoryId(name),
+        groceryListId: groceryListIcaDetail.id,
+        name,
+        position,
+      }),
+    ),
     items,
   })
   const names = (list: string) =>
@@ -739,7 +751,9 @@ describe('GroceryListPage drag and drop', () => {
     expect(names('Mejeri')).toEqual(['Mjölk', 'Yoghurt', 'Ost'])
     await waitFor(() => expect(handle('Yoghurt')).toHaveFocus())
     expect(screen.getByRole('textbox', { name: 'Vara' })).toBeVisible()
-    await waitFor(() => expect(requests).toEqual([{ category: 'Dairy', position: 2 }]))
+    await waitFor(() =>
+      expect(requests).toEqual([{ categoryId: categoryId('Dairy'), position: 2 }]),
+    )
     await waitFor(() =>
       expect(
         store[1].items.filter((i) => i.category === 'Dairy').map((i) => `${i.name}:${i.position}`),
@@ -768,7 +782,9 @@ describe('GroceryListPage drag and drop', () => {
     await userEvent.keyboard('{Enter}')
     expect(names('Frukt & grönt')).toEqual(['Gurka', 'Mjölk', 'Äpple'])
     expect(names('Mejeri')).toEqual(['Ost'])
-    await waitFor(() => expect(requests).toEqual([{ category: 'Produce', position: 1 }]))
+    await waitFor(() =>
+      expect(requests).toEqual([{ categoryId: categoryId('Produce'), position: 1 }]),
+    )
     await waitFor(() => expect(handle('Mjölk')).toHaveFocus())
     await waitFor(() =>
       expect(store[1].items.map((i) => `${i.name}:${i.category}:${i.position}`).sort()).toEqual([
@@ -798,7 +814,7 @@ describe('GroceryListPage drag and drop', () => {
     expect(announcement()).toBe('Mjölk, plats 1 av 3 i Utan kategori')
     await userEvent.keyboard(' ')
     expect(names('Utan kategori')).toEqual(['Mjölk', 'Tvättmedel', 'Såpa'])
-    await waitFor(() => expect(requests).toEqual([{ category: null, position: 0 }]))
+    await waitFor(() => expect(requests).toEqual([{ categoryId: null, position: 0 }]))
   })
 
   it('keyboard: a move inside the flat list keeps the raw category', async () => {
@@ -813,7 +829,9 @@ describe('GroceryListPage drag and drop', () => {
     expect(announcement()).toBe('Senap, plats 1 av 2')
     await userEvent.keyboard('{Enter}')
     expect(names('Att köpa')).toEqual(['Senap', 'Ketchup'])
-    await waitFor(() => expect(requests).toEqual([{ category: 'Sauces', position: 0 }]))
+    await waitFor(() =>
+      expect(requests).toEqual([{ categoryId: categoryId('Sauces'), position: 0 }]),
+    )
   })
 
   it('keyboard: the top of the list stops, and putting the item back sends nothing', async () => {

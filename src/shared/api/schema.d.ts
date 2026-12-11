@@ -36,6 +36,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGroceryCategoryById"];
+        put?: never;
+        post?: never;
+        /** Remove a category that no item uses. */
+        delete: operations["DeleteGroceryCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a category at the end of the list's order; its name is unique within the list ignoring case. */
+        post: operations["CreateGroceryCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/categories/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Store a new order for the list's categories; the ids must be exactly the list's current categories. */
+        put: operations["ReorderGroceryCategories"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{householdId}/grocery-lists/{groceryListId}/items": {
         parameters: {
             query?: never;
@@ -76,6 +127,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Moves an item to a category and position */
         put: operations["MoveGroceryItem"];
         post?: never;
         delete?: never;
@@ -91,6 +143,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List the household's grocery lists, newest first; the optional status (Active or Done) filters them. */
         get: operations["GetGroceryLists"];
         put?: never;
         post: operations["CreateGroceryList"];
@@ -133,7 +186,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/households/{householdId}/grocery-lists/{groceryListId}/complete": {
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -141,9 +194,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        /** Mark the list as done, recording when and by which member. */
-        post: operations["CompleteGroceryList"];
+        /** Mark the list Done (recording who completed it and when, and clearing the shopper) or reopen it as Active. */
+        put: operations["SetGroceryListStatus"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -528,6 +581,9 @@ export interface components {
             /** Format: double */
             delta: number;
         };
+        CreateGroceryCategoryRequest: {
+            name: string;
+        };
         CreateGroceryItemRequest: {
             name: string;
             quantity?: string | null;
@@ -539,6 +595,8 @@ export interface components {
         };
         CreateGroceryListRequest: {
             name: string;
+            /** Format: uuid */
+            copyFromListId?: string | null;
         };
         CreateHouseholdRequest: {
             name: string;
@@ -596,6 +654,15 @@ export interface components {
             /** Format: date */
             repeatUntil?: string | null;
         };
+        GroceryCategoryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            groceryListId: string;
+            name: string;
+            /** Format: int32 */
+            position: number;
+        };
         GroceryItemResponse: {
             /** Format: uuid */
             id: string;
@@ -605,12 +672,12 @@ export interface components {
             quantity?: string | null;
             isChecked: boolean;
             category?: string | null;
+            /** Format: int32 */
+            position: number;
             /** Format: uuid */
             pantryItemId?: string | null;
             /** Format: double */
             pantryQuantity?: number | null;
-            /** Format: int32 */
-            position: number;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -642,21 +709,17 @@ export interface components {
             name: string;
             /** Format: uuid */
             shopperMemberId?: string | null;
+            status: string;
+            /** Format: date-time */
+            completedAtUtc?: string | null;
+            /** Format: uuid */
+            completedByMemberId?: string | null;
+            categories: components["schemas"]["GroceryCategoryResponse"][];
             items: components["schemas"]["GroceryItemResponse"][];
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
-            /** @enum {string} */
-            status: "Active" | "Done";
-            /** Format: date-time */
-            completedAtUtc?: string | null;
-            /** Format: uuid */
-            completedByMemberId?: string | null;
-            /** Format: int32 */
-            itemCount: number;
-            /** Format: int32 */
-            checkedItemCount: number;
         };
         GroceryListResponse: {
             /** Format: uuid */
@@ -666,12 +729,7 @@ export interface components {
             name: string;
             /** Format: uuid */
             shopperMemberId?: string | null;
-            /** Format: date-time */
-            createdAtUtc: string;
-            /** Format: date-time */
-            updatedAtUtc?: string | null;
-            /** @enum {string} */
-            status: "Active" | "Done";
+            status: string;
             /** Format: date-time */
             completedAtUtc?: string | null;
             /** Format: uuid */
@@ -680,6 +738,10 @@ export interface components {
             itemCount: number;
             /** Format: int32 */
             checkedItemCount: number;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc?: string | null;
         };
         GroceryListResponsePagedResponse: {
             items: components["schemas"]["GroceryListResponse"][];
@@ -845,6 +907,40 @@ export interface components {
             /** Format: int32 */
             readonly totalPages: number;
         };
+        MonthListItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            householdId: string;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: double */
+            foodBudget: number;
+            participantIds: string[];
+            status: string;
+            /** Format: date-time */
+            settledAtUtc?: string | null;
+            /** Format: uuid */
+            copiedFromMonthId?: string | null;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc?: string | null;
+            settlement: components["schemas"]["SettlementResponse"];
+        };
+        MonthListItemResponsePagedResponse: {
+            items: components["schemas"]["MonthListItemResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+        };
         MonthResponse: {
             /** Format: uuid */
             id: string;
@@ -867,19 +963,9 @@ export interface components {
             /** Format: date-time */
             updatedAtUtc?: string | null;
         };
-        MonthResponsePagedResponse: {
-            items: components["schemas"]["MonthResponse"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            pageSize: number;
-            /** Format: int32 */
-            totalCount: number;
-            /** Format: int32 */
-            readonly totalPages: number;
-        };
         MoveGroceryItemRequest: {
-            category?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
             /** Format: int32 */
             position: number;
         };
@@ -953,6 +1039,9 @@ export interface components {
             restockedPantryItems: components["schemas"]["PantryItemResponse"][];
             removedGroceryItemIds: string[];
         };
+        ReorderGroceryCategoriesRequest: {
+            categoryIds: string[];
+        };
         ScheduleEventResponse: {
             /** Format: uuid */
             id: string;
@@ -1003,6 +1092,9 @@ export interface components {
         SetGroceryListShopperRequest: {
             /** Format: uuid */
             memberId?: string | null;
+        };
+        SetGroceryListStatusRequest: {
+            status: string;
         };
         SetMonthStatusRequest: {
             status: string;
@@ -1333,6 +1425,187 @@ export interface operations {
             };
         };
     };
+    GetGroceryCategoryById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryCategoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteGroceryCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateGroceryCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGroceryCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryCategoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReorderGroceryCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderGroceryCategoriesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryCategoryResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetGroceryItems: {
         parameters: {
             query?: {
@@ -1499,6 +1772,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     DeleteGroceryItem: {
@@ -1583,6 +1865,7 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
+                status?: string;
             };
             header?: never;
             path: {
@@ -1599,6 +1882,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroceryListResponsePagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -1808,7 +2100,7 @@ export interface operations {
             };
         };
     };
-    CompleteGroceryList: {
+    SetGroceryListStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -1818,7 +2110,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGroceryListStatusRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -1827,6 +2123,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroceryListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -2899,7 +3204,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MonthResponsePagedResponse"];
+                    "application/json": components["schemas"]["MonthListItemResponsePagedResponse"];
                 };
             };
             /** @description Not Found */
@@ -3557,6 +3862,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -3634,6 +3948,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -3663,6 +3986,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Not Found */
             404: {

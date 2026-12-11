@@ -167,12 +167,11 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
         id: crypto.randomUUID(),
         householdId: household.id,
         name: (request.postDataJSON() as { name: string }).name,
+        categories: [],
         items: [],
         createdAtUtc: now(),
         updatedAtUtc: null,
         status: 'Active',
-        itemCount: 0,
-        checkedItemCount: 0,
       }
       lists.push(created)
       return json(route, summary(created), 201)
@@ -196,12 +195,22 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
       quantity: string | null
       category?: string | null
     }
+    // Like the backend, a new category name adds a category to the list.
+    const category = body.category?.trim() || null
+    if (category && !list.categories.some((c) => c.name === category))
+      list.categories.push({
+        id: crypto.randomUUID(),
+        groceryListId: list.id,
+        name: category,
+        position: list.categories.length,
+      })
     const item: GroceryItemResponse = {
       ...body,
+      category,
       id: crypto.randomUUID(),
       groceryListId: list.id,
       isChecked: false,
-      position: list.items.filter((i) => (i.category ?? null) === (body.category ?? null)).length,
+      position: list.items.filter((i) => (i.category ?? null) === category).length,
       createdAtUtc: now(),
       updatedAtUtc: null,
     }
@@ -212,9 +221,14 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
   if (!item) return json(route, { status: 404, errorCode: 'GroceryItem.NotFound' }, 404)
   if (method === 'PUT' && action === 'position') {
     // Like the backend: renumber the target group 0..n-1 (and the source group), return both.
-    const body = request.postDataJSON() as { category: string | null; position: number }
+    const body = request.postDataJSON() as { categoryId?: string | null; position: number }
+    const targetCategory = body.categoryId
+      ? list.categories.find((c) => c.id === body.categoryId)
+      : null
+    if (targetCategory === undefined)
+      return json(route, { status: 404, errorCode: 'GroceryCategory.NotFound' }, 404)
     const source = item.category ?? null
-    const target = body.category ?? null
+    const target = targetCategory?.name ?? null
     const group = list.items
       .filter((i) => (i.category ?? null) === target && i.id !== item.id)
       .sort(byPosition)

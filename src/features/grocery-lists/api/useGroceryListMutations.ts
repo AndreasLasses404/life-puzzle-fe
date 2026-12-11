@@ -132,8 +132,9 @@ export function useCompleteGroceryList(householdId: string, listId: string) {
   return useMutation({
     mutationFn: async () =>
       unwrap(
-        await api.POST('/api/households/{householdId}/grocery-lists/{groceryListId}/complete', {
+        await api.PUT('/api/households/{householdId}/grocery-lists/{groceryListId}/status', {
           params: { path: { householdId, groceryListId: listId } },
+          body: { status: 'Done' },
         }),
       ),
     onSuccess: (list) => {

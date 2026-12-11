@@ -4,7 +4,7 @@ import { ApiError, unwrap } from '@/shared/api/apiError'
 import type { GroceryItemResponse, GroceryListDetailResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { removeItem, upsertItem } from '../domain/groceryCache'
-import { affectedItems, applyMove, rawCategory } from '../domain/groceryMove'
+import { affectedItems, applyMove, categoryIdFor, rawCategory } from '../domain/groceryMove'
 import { groceryListKeys } from './groceryListKeys'
 
 type Detail = GroceryListDetailResponse | undefined
@@ -136,7 +136,7 @@ export function useUpdateGroceryItem(householdId: string, listId: string) {
 
 export interface MoveItemVariables {
   itemId: string
-  /** The raw category to put the item in (its current one for a move inside a group). */
+  /** The name of the category to put the item in (its current one for a move inside a group); sent as its id. */
   category: string | null
   /** Index in the target server group (ticked items included), not a neighbour's `position`. */
   position: number
@@ -166,13 +166,24 @@ export function useMoveGroceryItem(householdId: string, listId: string) {
     )
   return useMutation({
     mutationKey: cache.mutationKey,
-    mutationFn: async ({ itemId, ...body }: MoveItemVariables) =>
-      unwrap(
+    mutationFn: async ({ itemId, category, position }: MoveItemVariables) => {
+      // The API moves to a category by id; the list's categories are not changed by moves.
+      const categories =
+        cache.queryClient.getQueryData<GroceryListDetailResponse>(
+          groceryListKeys.detail(householdId, listId),
+        )?.categories ?? []
+      const categoryId = categoryIdFor(categories, category)
+      if (categoryId === undefined) throw new Error(`The list has no category named ${category}.`)
+      return unwrap(
         await api.PUT(
           '/api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}/position',
-          { params: { path: { householdId, groceryListId: listId, groceryItemId: itemId } }, body },
+          {
+            params: { path: { householdId, groceryListId: listId, groceryItemId: itemId } },
+            body: { categoryId, position },
+          },
         ),
-      ),
+      )
+    },
     onMutate: async ({ itemId, category, position }) => {
       const change = cache.latestChange(itemId)
       const move = newestMove()

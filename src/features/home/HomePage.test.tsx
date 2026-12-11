@@ -4,13 +4,14 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
 import { newListSearch } from '@/features/grocery-lists/newListParam'
-import type { GroceryListDetailResponse, ScheduleEventResponse } from '@/shared/api/types'
+import type { ScheduleEventResponse } from '@/shared/api/types'
 import { formatMoney } from '@/shared/domain/money'
 import { paths } from '@/shared/routes/paths'
 import {
   API_BASE_URL,
   groceryItemMilk,
   groceryListIcaDetail,
+  detailOf,
   groceryListSystemet,
   household,
   ids,
@@ -37,7 +38,7 @@ const items = (total: number, checked: number) =>
     isChecked: i < checked,
   }))
 
-const systemet: GroceryListDetailResponse = { ...groceryListSystemet, items: items(8, 3) }
+const systemet = detailOf(groceryListSystemet, items(8, 3))
 
 function renderHome() {
   return renderWithProviders(null, { routes: appRoutes, route: paths.household(household.id) })
