@@ -1,5 +1,6 @@
 import type {
   GroceryItemResponse,
+  GroceryItemsReorderedEvent,
   GroceryListResponse,
   PantryItemResponse,
 } from '@/shared/api/types'
@@ -29,6 +30,7 @@ export interface HouseholdHubEvents {
   GroceryItemCreated: GroceryItemResponse
   GroceryItemUpdated: GroceryItemResponse
   GroceryItemDeleted: GroceryItemDeletedEvent
+  GroceryItemsReordered: GroceryItemsReorderedEvent
   PantryItemCreated: PantryItemResponse
   PantryItemUpdated: PantryItemResponse
   PantryItemDeleted: PantryItemDeletedEvent

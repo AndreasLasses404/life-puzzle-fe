@@ -61,6 +61,16 @@ export function registerGroceryEventHandlers(
   }
   connection.on('GroceryItemCreated', onItem)
   connection.on('GroceryItemUpdated', onItem)
+  // Every item of the changed groups in its new order. A move does not necessarily bump
+  // updatedAtUtc, so the items are forced in, except those with a change of our own in flight.
+  connection.on('GroceryItemsReordered', ({ householdId: from, groceryListId, items }) => {
+    if (from !== householdId) return
+    const changed = items.filter((item) => !isPending(groceryListId, item.id))
+    if (changed.length === 0) return
+    updateDetail(groceryListId, (d) =>
+      changed.reduce((detail, item) => upsertItem(detail, item, { force: true }), d),
+    )
+  })
   connection.on('GroceryItemDeleted', ({ householdId: from, groceryListId, groceryItemId }) => {
     if (from !== householdId) return
     refreshCounts()

@@ -4,24 +4,34 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
-import type { GroceryListResponse } from '@/shared/api/types'
+import type { GroceryItemResponse, GroceryListResponse } from '@/shared/api/types'
 import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { useClearCheckedItems, useUpdateGroceryItem } from './api/useGroceryItemMutations'
+import {
+  useClearCheckedItems,
+  useMoveGroceryItem,
+  useUpdateGroceryItem,
+} from './api/useGroceryItemMutations'
 import { useMembers } from '@/features/members/api/useMembers'
 import { useSetGroceryListShopper } from './api/useGroceryListMutations'
 import { useGroceryList } from './api/useGroceryLists'
 import { AddItemForm } from './components/AddItemForm'
+import { DragGhost } from './components/DragGhost'
 import { GroceryItemRow } from './components/GroceryItemRow'
 import { GroceryItemSheet } from './components/GroceryItemSheet'
 import { GroceryListMenu } from './components/GroceryListMenu'
 import { CompleteListButton } from './components/CompleteListButton'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { groceryListKeys } from './api/groceryListKeys'
 import { groupByCategory, partitionItems, removeList } from './domain/groceryCache'
+import { groupKey } from './domain/groceryDrag'
 import { completedByText, isDone, listDate, shopperText } from './domain/groceryOverview'
+import { useItemDrag } from './useItemDrag'
 import { useHouseholdRealtimeStatus } from '@/features/households/realtime/HouseholdRealtimeStatusContext'
+
+const NO_ITEMS: GroceryItemResponse[] = []
 
 export function GroceryListPage() {
   const { listId = '' } = useParams()
@@ -43,6 +53,7 @@ function GroceryListView({
   const { data: list, error, refetch } = useGroceryList(householdId, listId)
   const queryClient = useQueryClient()
   const update = useUpdateGroceryItem(householdId, listId)
+  const move = useMoveGroceryItem(householdId, listId)
   const clearChecked = useClearCheckedItems(householdId, listId)
   const setShopper = useSetGroceryListShopper(householdId, listId)
   const { data: members } = useMembers(householdId)
@@ -52,6 +63,12 @@ function GroceryListView({
   const toBuyHeadingId = useId()
   // A 404 also arrives after a remote delete, while the old data is still cached.
   const deleted = error instanceof ApiError && error.status === 404
+  const items = list?.items ?? NO_ITEMS
+  const { toBuy, checked } = partitionItems(items)
+  const groups = groupByCategory(toBuy)
+  // Headings only once something is categorised; otherwise the flat list stays as it was.
+  const grouped = groups.some((g) => g.category !== null)
+  const dnd = useItemDrag({ items, groups, grouped, onMove: (request) => move.mutate(request) })
 
   useEffect(() => {
     if (!deleted) return
@@ -73,11 +90,8 @@ function GroceryListView({
       </div>
     )
 
-  const { toBuy, checked } = partitionItems(list.items)
-  const groups = groupByCategory(toBuy)
-  // Headings only once something is categorised; otherwise the flat list stays as it was.
-  const grouped = groups.some((g) => g.category !== null)
-  const toggle = (item: (typeof list.items)[number], isChecked: boolean) =>
+  const toggle = (item: GroceryItemResponse, isChecked: boolean) => {
+    if (dnd.justDropped()) return
     update.mutate({
       itemId: item.id,
       name: item.name,
@@ -87,14 +101,19 @@ function GroceryListView({
       pantryItemId: item.pantryItemId ?? null,
       pantryQuantity: item.pantryQuantity ?? null,
     })
+  }
+  const open = (item: GroceryItemResponse) => {
+    if (!dnd.justDropped()) setOpenItemId(item.id)
+  }
   const done = isDone(list)
-  const renderRow = (item: (typeof list.items)[number]) => (
+  const renderRow = (item: GroceryItemResponse) => (
     <GroceryItemRow
       key={item.id}
       item={item}
       readOnly={done}
       onToggle={(isChecked) => toggle(item, isChecked)}
-      onOpen={() => setOpenItemId(item.id)}
+      onOpen={() => open(item)}
+      drag={done ? undefined : { handleProps: dnd.handleProps(item), state: dnd.rowDrag(item) }}
     />
   )
 
@@ -137,12 +156,25 @@ function GroceryListView({
           Återansluter…
         </p>
       ) : null}
-      {!done && <AddItemForm householdId={householdId} listId={listId} />}
+      {!done && (
+        // Hidden, not unmounted, during a drag so a half-typed name survives it.
+        <div hidden={dnd.dragging}>
+          <AddItemForm householdId={householdId} listId={listId} />
+        </div>
+      )}
       {grouped ? (
         groups.map((group) => {
-          const headingId = `${toBuyHeadingId}-${group.category ?? 'none'}`
+          const key = groupKey(group)
+          const headingId = `${toBuyHeadingId}-${key}`
           return (
-            <section key={headingId} className="flex flex-col gap-1">
+            <section
+              key={headingId}
+              data-catzone={key}
+              className={cn(
+                'flex flex-col gap-1 rounded-[24px] transition-colors',
+                dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
+              )}
+            >
               <h2 id={headingId} className="px-1 text-sm font-medium text-muted-foreground">
                 {group.label}
               </h2>
@@ -152,12 +184,17 @@ function GroceryListView({
               >
                 {group.items.map(renderRow)}
               </ul>
+              {dnd.dropZoneGroup === key && <DropHere />}
             </section>
           )
         })
       ) : (
-        <ul aria-label="Att köpa" className="divide-y divide-secondary rounded-[20px] bg-card px-3">
-          {toBuy.map(renderRow)}
+        <ul
+          aria-label="Att köpa"
+          data-catzone={groups[0] ? groupKey(groups[0]) : 'none'}
+          className="divide-y divide-secondary rounded-[20px] bg-card px-3"
+        >
+          {groups.flatMap((group) => group.items).map(renderRow)}
         </ul>
       )}
       {checked.length > 0 && (
@@ -181,9 +218,23 @@ function GroceryListView({
             aria-label="Avbockat"
             className="divide-y divide-secondary rounded-[20px] bg-card px-3"
           >
-            {checked.map(renderRow)}
+            {checked.map((item) => (
+              <GroceryItemRow
+                key={item.id}
+                item={item}
+                readOnly={done}
+                onToggle={(isChecked) => toggle(item, isChecked)}
+                onOpen={() => open(item)}
+              />
+            ))}
           </ul>
         </section>
+      )}
+      <div aria-live="assertive" aria-atomic="true" className="sr-only">
+        {dnd.announcement}
+      </div>
+      {dnd.ghost && (
+        <DragGhost name={dnd.ghost.name} category={dnd.ghost.label} origin={dnd.ghost.origin} />
       )}
       {!done && (
         <>
@@ -196,6 +247,18 @@ function GroceryListView({
           <CompleteListButton householdId={householdId} list={list} />
         </>
       )}
+    </div>
+  )
+}
+
+/** Shown at the end of the category the pointer is over, but not over a row. */
+function DropHere() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mx-2 mb-2 flex h-[38px] items-center justify-center rounded-[10px] border-2 border-dashed border-primary text-xs font-bold text-primary"
+    >
+      Släpp här
     </div>
   )
 }

@@ -19,6 +19,7 @@ import {
   useAddGroceryItem,
   useClearCheckedItems,
   useDeleteGroceryItem,
+  useMoveGroceryItem,
   useUpdateGroceryItem,
 } from './useGroceryItemMutations'
 
@@ -204,5 +205,143 @@ describe('item mutations', () => {
     expect(pending(groceryItemBread.id)).toBe(false)
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(pending(groceryItemMilk.id)).toBe(false)
+  })
+
+  describe('move', () => {
+    const [a, b, c] = [
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab1',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab2',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab3',
+    ]
+    const dairy = (id: string, position: number): GroceryItemResponse => ({
+      ...groceryItemMilk,
+      id,
+      name: id.slice(-2),
+      category: 'Dairy',
+      position,
+      createdAtUtc: `2026-12-02T09:0${position}:00Z`,
+    })
+    const reorder = (items: GroceryItemResponse[]) => ({
+      householdId: ids.household,
+      groceryListId: ids.groceryListIca,
+      items,
+    })
+    const order = (items: GroceryItemResponse[] | undefined) =>
+      [...(items ?? [])]
+        .sort((x, y) => x.position - y.position)
+        .map((i) => `${i.name}:${i.position}`)
+
+    function setupMove() {
+      const ctx = setup()
+      ctx.queryClient.setQueryData(detailKey, {
+        ...groceryListIcaDetail,
+        items: [dairy(a, 0), dairy(b, 1), dairy(c, 2)],
+      })
+      const { result } = renderHook(() => useMoveGroceryItem(ids.household, ids.groceryListIca), {
+        wrapper: ctx.wrapper,
+      })
+      const pending = (id: string) =>
+        hasPendingItemMutation(ctx.queryClient, ids.household, ids.groceryListIca, id)
+      return { ...ctx, result, pending }
+    }
+
+    it('moves in the cache at once, counts as pending and writes every returned item by id', async () => {
+      server.use(
+        http.put(`${listUrl}/items/:itemId/position`, async () => {
+          await delay(300)
+          // The server's answer: renumbered group, and updatedAtUtc unchanged.
+          return HttpResponse.json(reorder([dairy(c, 0), dairy(a, 1), dairy(b, 2)]))
+        }),
+      )
+      const { result, cached, pending } = setupMove()
+      act(() => result.current.mutate({ itemId: c, category: 'Dairy', position: 0 }))
+      await waitFor(() => expect(order(cached()?.items)).toEqual(['b3:0', 'b1:1', 'b2:2']))
+      expect(pending(c)).toBe(true)
+      expect(pending(a)).toBe(false)
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(pending(c)).toBe(false)
+      expect(order(cached()?.items)).toEqual(['b3:0', 'b1:1', 'b2:2'])
+    })
+
+    it('sends the category and index and shows the server answer over the optimistic one', async () => {
+      let body: unknown
+      server.use(
+        http.put(`${listUrl}/items/:itemId/position`, async ({ request }) => {
+          body = await request.json()
+          // The server decided differently (someone else moved things): its answer wins.
+          return HttpResponse.json(reorder([dairy(b, 0), dairy(a, 1), dairy(c, 2)]))
+        }),
+      )
+      const { result, cached } = setupMove()
+      act(() => result.current.mutate({ itemId: c, category: 'Dairy', position: 0 }))
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(body).toEqual({ category: 'Dairy', position: 0 })
+      expect(order(cached()?.items)).toEqual(['b2:0', 'b1:1', 'b3:2'])
+    })
+
+    it('restores every item of the changed groups on error and toasts', async () => {
+      server.use(
+        http.put(`${listUrl}/items/:itemId/position`, () =>
+          HttpResponse.json({ status: 500 }, { status: 500 }),
+        ),
+      )
+      const { result, cached } = setupMove()
+      act(() => result.current.mutate({ itemId: c, category: null, position: 0 }))
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      expect(order(cached()?.items)).toEqual(['b1:0', 'b2:1', 'b3:2'])
+      expect(cached()?.items.every((i) => i.category === 'Dairy')).toBe(true)
+      expect(await screen.findByText('Något gick fel. Försök igen.')).toBeInTheDocument()
+    })
+
+    it('a slower earlier move cannot overwrite a newer one of the same item', async () => {
+      let calls = 0
+      server.use(
+        http.put(`${listUrl}/items/:itemId/position`, async () => {
+          calls += 1
+          if (calls === 1) {
+            await delay(150)
+            return HttpResponse.json(reorder([dairy(c, 0), dairy(a, 1), dairy(b, 2)]))
+          }
+          return HttpResponse.json(reorder([dairy(a, 0), dairy(b, 1), dairy(c, 2)]))
+        }),
+      )
+      const { result, queryClient, cached } = setupMove()
+      act(() => result.current.mutate({ itemId: c, category: 'Dairy', position: 0 }))
+      await waitFor(() => expect(calls).toBe(1))
+      act(() => result.current.mutate({ itemId: c, category: 'Dairy', position: 2 }))
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0))
+      expect(order(cached()?.items)).toEqual(['b1:0', 'b2:1', 'b3:2'])
+    })
+
+    it('leaves an item with a change of its own in flight alone', async () => {
+      server.use(
+        http.put(`${listUrl}/items/:itemId/position`, async () => {
+          await delay(50)
+          return HttpResponse.json(reorder([dairy(c, 0), dairy(a, 1), dairy(b, 2)]))
+        }),
+        http.put(`${listUrl}/items/:itemId`, async () => {
+          await delay(300)
+          return HttpResponse.json({ ...dairy(a, 0), isChecked: true })
+        }),
+      )
+      const { result, cachedItem, wrapper } = setupMove()
+      const update = renderHook(() => useUpdateGroceryItem(ids.household, ids.groceryListIca), {
+        wrapper,
+      })
+      act(() =>
+        update.result.current.mutate({
+          ...milkUpdate(true),
+          itemId: a,
+          name: 'b1',
+          category: 'Dairy',
+        }),
+      )
+      await waitFor(() => expect(cachedItem(a)?.isChecked).toBe(true))
+      act(() => result.current.mutate({ itemId: c, category: 'Dairy', position: 0 }))
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      // "a" keeps its optimistic tick; the answer's copy of it was not written over it.
+      expect(cachedItem(a)).toMatchObject({ isChecked: true, position: 1 })
+      expect(cachedItem(c)?.position).toBe(0)
+    })
   })
 })

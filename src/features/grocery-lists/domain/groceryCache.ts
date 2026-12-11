@@ -107,13 +107,22 @@ export interface CategoryGroup<T> {
   items: T[]
 }
 
+/** Server order inside a group: position first, then oldest first. */
+export function comparePosition(
+  a: Pick<GroceryItemResponse, 'position' | 'createdAtUtc'>,
+  b: Pick<GroceryItemResponse, 'position' | 'createdAtUtc'>,
+): number {
+  return a.position - b.position || time(a.createdAtUtc) - time(b.createdAtUtc)
+}
+
 /**
  * Groups items by category in store order. Uncategorised items and items with an unknown category
- * form a last group. Items keep their input order; empty groups are left out.
+ * form a last group. Items in a group are ordered by position, then oldest first, whatever order
+ * they were cached in; empty groups are left out.
  */
-export function groupByCategory<T extends { category?: string | null }>(
-  items: readonly T[],
-): CategoryGroup<T>[] {
+export function groupByCategory<
+  T extends { category?: string | null; position: number; createdAtUtc: string },
+>(items: readonly T[]): CategoryGroup<T>[] {
   const groups: CategoryGroup<T>[] = [
     ...GROCERY_CATEGORIES.map((c): CategoryGroup<T> => ({
       category: c.value,
@@ -126,5 +135,6 @@ export function groupByCategory<T extends { category?: string | null }>(
     const category = parseGroceryCategory(item.category)
     groups.find((g) => g.category === category)?.items.push(item)
   }
+  for (const group of groups) group.items.sort(comparePosition)
   return groups.filter((g) => g.items.length > 0)
 }
