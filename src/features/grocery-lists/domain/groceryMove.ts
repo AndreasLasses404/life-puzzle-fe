@@ -1,4 +1,8 @@
-import type { GroceryItemResponse, GroceryListDetailResponse } from '@/shared/api/types'
+import type {
+  GroceryCategoryResponse,
+  GroceryItemResponse,
+  GroceryListDetailResponse,
+} from '@/shared/api/types'
 import { comparePosition } from './groceryCache'
 
 /**
@@ -11,6 +15,18 @@ type Detail = GroceryListDetailResponse | undefined
 /** The raw category the server groups by: null for an item without one. */
 export const rawCategory = (item: Pick<GroceryItemResponse, 'category'>): string | null =>
   item.category ?? null
+
+/**
+ * The id to send as `categoryId` for a move into the group named `category`: the list's category with
+ * that name, or null for no category. Undefined when the list has no such category.
+ */
+export function categoryIdFor(
+  categories: readonly Pick<GroceryCategoryResponse, 'id' | 'name'>[],
+  category: string | null,
+): string | null | undefined {
+  if (category === null) return null
+  return categories.find((c) => c.name === category)?.id
+}
 
 /** The items of one server group in server order. */
 export function serverGroup(

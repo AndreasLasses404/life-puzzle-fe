@@ -221,6 +221,12 @@ describe('item mutations', () => {
       position,
       createdAtUtc: `2026-12-02T09:0${position}:00Z`,
     })
+    const dairyCategory = {
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccc01',
+      groceryListId: ids.groceryListIca,
+      name: 'Dairy',
+      position: 0,
+    }
     const reorder = (items: GroceryItemResponse[]) => ({
       householdId: ids.household,
       groceryListId: ids.groceryListIca,
@@ -235,6 +241,7 @@ describe('item mutations', () => {
       const ctx = setup()
       ctx.queryClient.setQueryData(detailKey, {
         ...groceryListIcaDetail,
+        categories: [dairyCategory],
         items: [dairy(a, 0), dairy(b, 1), dairy(c, 2)],
       })
       const { result } = renderHook(() => useMoveGroceryItem(ids.household, ids.groceryListIca), {
@@ -275,8 +282,24 @@ describe('item mutations', () => {
       const { result, cached } = setupMove()
       act(() => result.current.mutate({ itemId: c, category: 'Dairy', position: 0 }))
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
-      expect(body).toEqual({ category: 'Dairy', position: 0 })
+      expect(body).toEqual({ categoryId: dairyCategory.id, position: 0 })
       expect(order(cached()?.items)).toEqual(['b2:0', 'b1:1', 'b3:2'])
+    })
+
+    it('a category the list does not have fails without a request and restores the items', async () => {
+      let requests = 0
+      server.use(
+        http.put(`${listUrl}/items/:itemId/position`, () => {
+          requests += 1
+          return HttpResponse.json(reorder([]))
+        }),
+      )
+      const { result, cached } = setupMove()
+      act(() => result.current.mutate({ itemId: c, category: 'Snacks', position: 0 }))
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      expect(requests).toBe(0)
+      expect(order(cached()?.items)).toEqual(['b1:0', 'b2:1', 'b3:2'])
+      expect(cached()?.items.every((i) => i.category === 'Dairy')).toBe(true)
     })
 
     it('restores every item of the changed groups on error and toasts', async () => {

@@ -174,8 +174,12 @@ describe('list mutations', () => {
       completedAtUtc: '2026-12-05T12:00:00Z',
       completedByMemberId: ids.erik,
     }
+    const requests: unknown[] = []
     server.use(
-      http.post(`${base}/${ids.groceryListIca}/complete`, () => HttpResponse.json(completed)),
+      http.put(`${base}/${ids.groceryListIca}/status`, async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json(completed)
+      }),
     )
     const { queryClient, wrapper } = setup()
     const { result } = renderHook(() => useCompleteGroceryList(ids.household, ids.groceryListIca), {
@@ -183,6 +187,7 @@ describe('list mutations', () => {
     })
     act(() => result.current.mutate())
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(requests).toEqual([{ status: 'Done' }])
     expect(queryClient.getQueryData<GroceryListResponse[]>(listsKey)?.[0]).toEqual(completed)
     expect(queryClient.getQueryData<GroceryListDetailResponse>(detailKey)).toMatchObject({
       status: 'Done',

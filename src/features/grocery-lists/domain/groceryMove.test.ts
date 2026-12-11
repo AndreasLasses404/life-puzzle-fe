@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GroceryItemResponse, GroceryListDetailResponse } from '@/shared/api/types'
-import { affectedItems, applyMove, dropIndex, serverGroup } from './groceryMove'
+import { affectedItems, applyMove, categoryIdFor, dropIndex, serverGroup } from './groceryMove'
 
 let created = 0
 const item = (
@@ -29,12 +29,28 @@ const detail = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
   createdAtUtc: '2026-12-01T09:00:00Z',
   updatedAtUtc: null,
   status: 'Active',
-  itemCount: items.length,
-  checkedItemCount: items.filter((i) => i.isChecked).length,
+  categories: [],
 })
 
 const order = (d: GroceryListDetailResponse | undefined, category: string | null) =>
   serverGroup(d?.items ?? [], category).map((i) => `${i.id}:${i.position}`)
+
+describe('categoryIdFor', () => {
+  const categories = [
+    { id: 'c-dairy', name: 'Dairy' },
+    { id: 'c-produce', name: 'Produce' },
+  ]
+
+  it('finds the id of the category with that name, null for no category', () => {
+    expect(categoryIdFor(categories, 'Produce')).toBe('c-produce')
+    expect(categoryIdFor(categories, null)).toBeNull()
+  })
+
+  it('is undefined for a name the list has no category for', () => {
+    expect(categoryIdFor(categories, 'Snacks')).toBeUndefined()
+    expect(categoryIdFor([], 'Dairy')).toBeUndefined()
+  })
+})
 
 describe('serverGroup', () => {
   it('groups by the raw category value and orders by position, then oldest first', () => {

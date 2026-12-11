@@ -12,6 +12,7 @@ import {
   groceryItemMilk,
   groceryListIca,
   groceryListIcaDetail,
+  detailOf,
   groceryListSystemet,
   ids,
 } from '@/test/msw/fixtures'
@@ -43,7 +44,7 @@ const routes = [
   },
 ]
 
-const systemetDetail: GroceryListDetailResponse = { ...groceryListSystemet, items: [] }
+const systemetDetail = detailOf(groceryListSystemet, [])
 
 const done = (
   id: string,
@@ -51,10 +52,9 @@ const done = (
   completedAtUtc: string,
   overrides: Partial<GroceryListDetailResponse> = {},
 ): GroceryListDetailResponse => ({
-  ...groceryListSystemet,
+  ...detailOf(groceryListSystemet, []),
   id,
   name,
-  items: [],
   status: 'Done',
   completedAtUtc,
   completedByMemberId: ids.anna,

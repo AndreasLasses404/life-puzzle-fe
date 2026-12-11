@@ -14,6 +14,23 @@ const byPosition = (a: GroceryItemResponse, b: GroceryItemResponse) =>
   a.position - b.position || a.createdAtUtc.localeCompare(b.createdAtUtc)
 const groupOf = (list: GroceryListDetailResponse, category: string | null) =>
   list.items.filter((i) => (i.category ?? null) === category).sort(byPosition)
+/**
+ * Like the backend: an item's category name links to the list's category of that name (ignoring case)
+ * or adds one at the end. Returns the stored name, null for none.
+ */
+function categoryNamed(list: GroceryListDetailResponse, name: string | null | undefined) {
+  const trimmed = name?.trim()
+  if (!trimmed) return null
+  const existing = list.categories.find((c) => c.name.toUpperCase() === trimmed.toUpperCase())
+  if (existing) return existing.name
+  list.categories.push({
+    id: `cccccccc-cccc-4ccc-8ccc-${String(list.categories.length + 1).padStart(12, '0')}`,
+    groceryListId: list.id,
+    name: trimmed,
+    position: list.categories.length,
+  })
+  return trimmed
+}
 /** Where a new item, or one that changed category, goes: the end of its group. */
 const endOf = (list: GroceryListDetailResponse, category: string | null) =>
   Math.max(-1, ...groupOf(list, category).map((i) => i.position)) + 1
@@ -54,18 +71,17 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     ),
     http.post(base, async ({ request }) => {
       const { name } = (await request.json()) as { name: string }
-      const list = {
+      const list: GroceryListDetailResponse = {
         id: nextId(),
         householdId: ids.household,
         name,
+        categories: [],
         items: [],
         createdAtUtc: now(),
         updatedAtUtc: null,
-        status: 'Active' as const,
+        status: 'Active',
         completedAtUtc: null,
         completedByMemberId: null,
-        itemCount: 0,
-        checkedItemCount: 0,
       }
       lists.push(list)
       return HttpResponse.json(summary(list), { status: 201 })
@@ -73,18 +89,22 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     http.get(`${base}/:listId`, ({ params }) => {
       const list = find(params.listId)
       return list
-        ? HttpResponse.json({ ...list, ...summary(list), items: [...list.items].sort(byPosition) })
+        ? HttpResponse.json({ ...list, items: [...list.items].sort(byPosition) })
         : notFound('GroceryList.NotFound')
     }),
-    http.post(`${base}/:listId/complete`, ({ params }) => {
+    http.put(`${base}/:listId/status`, async ({ params, request }) => {
       const list = find(params.listId)
       if (!list) return notFound('GroceryList.NotFound')
-      Object.assign(list, {
-        status: 'Done',
-        completedAtUtc: now(),
-        completedByMemberId: ids.erik,
-        updatedAtUtc: now(),
-      })
+      const { status } = (await request.json()) as { status: string }
+      if (status !== list.status) {
+        const done = status === 'Done'
+        Object.assign(list, {
+          status,
+          completedAtUtc: done ? now() : null,
+          completedByMemberId: done ? ids.erik : null,
+          updatedAtUtc: now(),
+        })
+      }
       return HttpResponse.json(summary(list))
     }),
     http.put(`${base}/:listId`, async ({ params, request }) => {
@@ -114,14 +134,15 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
         quantity?: string | null
         category?: string | null
       }
+      const category = categoryNamed(list, body.category)
       const item: GroceryItemResponse = {
         id: nextId(),
         groceryListId: list.id,
         name: body.name,
         quantity: body.quantity ?? null,
-        category: body.category ?? null,
+        category,
         isChecked: false,
-        position: endOf(list, body.category ?? null),
+        position: endOf(list, category),
         createdAtUtc: now(),
         updatedAtUtc: null,
       }
@@ -134,14 +155,14 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       if (!list || !item) return notFound('GroceryItem.NotFound')
       // Like the backend, PUT replaces the item: a nullable field left out of the body is cleared.
       const body = (await request.json()) as Partial<GroceryItemResponse>
-      const category = body.category ?? null
+      const category = categoryNamed(list, body.category)
       const position = category === (item.category ?? null) ? item.position : endOf(list, category)
       Object.assign(item, {
         position,
         name: body.name,
         isChecked: body.isChecked,
         quantity: body.quantity ?? null,
-        category: body.category ?? null,
+        category,
         pantryItemId: body.pantryItemId ?? null,
         pantryQuantity: body.pantryQuantity ?? null,
         updatedAtUtc: now(),
@@ -152,12 +173,16 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       const list = find(params.listId)
       const item = list?.items.find((i) => i.id === params.itemId)
       if (!list || !item) return notFound('GroceryItem.NotFound')
-      const body = (await request.json()) as { category: string | null; position: number }
+      const body = (await request.json()) as { categoryId?: string | null; position: number }
       if (body.position < 0) return HttpResponse.json({ status: 400 }, { status: 400 })
+      const targetCategory = body.categoryId
+        ? list.categories.find((c) => c.id === body.categoryId)
+        : null
+      if (targetCategory === undefined) return notFound('GroceryCategory.NotFound')
       // Like the backend: the target group is renumbered 0..n-1 with the item at the index (last
       // when past the end), the source group too if the category changed. updatedAtUtc stays.
       const source = item.category ?? null
-      const target = body.category ?? null
+      const target = targetCategory?.name ?? null
       const group = groupOf(list, target).filter((i) => i.id !== item.id)
       group.splice(Math.min(body.position, group.length), 0, item)
       item.category = target

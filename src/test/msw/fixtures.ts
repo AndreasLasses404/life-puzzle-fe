@@ -1,4 +1,5 @@
 import type {
+  GroceryCategoryResponse,
   GroceryItemResponse,
   GroceryListDetailResponse,
   GroceryListResponse,
@@ -195,11 +196,29 @@ export const groceryItemBread = {
   updatedAtUtc: '2026-12-02T10:00:00Z',
 } satisfies GroceryItemResponse
 
+/** The detail of a list: the list's own fields (the detail has no counts) with its categories and items. */
+export function detailOf(
+  list: GroceryListResponse,
+  items: GroceryItemResponse[],
+  categories: GroceryCategoryResponse[] = [],
+): GroceryListDetailResponse {
+  return {
+    id: list.id,
+    householdId: list.householdId,
+    name: list.name,
+    shopperMemberId: list.shopperMemberId,
+    status: list.status,
+    completedAtUtc: list.completedAtUtc,
+    completedByMemberId: list.completedByMemberId,
+    createdAtUtc: list.createdAtUtc,
+    updatedAtUtc: list.updatedAtUtc,
+    categories,
+    items,
+  }
+}
+
 /** ICA with Mjölk (to buy) and Bröd (ticked). */
-export const groceryListIcaDetail = {
-  ...groceryListIca,
-  items: [groceryItemMilk, groceryItemBread],
-} satisfies GroceryListDetailResponse
+export const groceryListIcaDetail = detailOf(groceryListIca, [groceryItemMilk, groceryItemBread])
 
 /** December 2026, settled at midday on 5 December (not near midnight, so the date is time-zone proof). */
 export const monthDec2026Settled = {

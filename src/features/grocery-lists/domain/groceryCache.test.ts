@@ -49,8 +49,7 @@ const detail = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
   createdAtUtc: '2026-12-01T10:00:00Z',
   updatedAtUtc: null,
   status: 'Active',
-  itemCount: 0,
-  checkedItemCount: 0,
+  categories: [],
 })
 
 describe('list reducers', () => {

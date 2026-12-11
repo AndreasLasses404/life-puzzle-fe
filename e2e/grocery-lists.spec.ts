@@ -64,6 +64,12 @@ test('drag an item into another category with the pointer', async ({ page }) => 
     groceryLists: [
       {
         ...groceryListIcaDetail,
+        categories: ['Dairy', 'Produce'].map((name, position) => ({
+          id: `cccccccc-cccc-4ccc-8ccc-00000000000${position + 1}`,
+          groceryListId: groceryListIca.id,
+          name,
+          position,
+        })),
         items: [
           item(1, 'Mjölk', 'Dairy', 0),
           item(2, 'Ost', 'Dairy', 1),

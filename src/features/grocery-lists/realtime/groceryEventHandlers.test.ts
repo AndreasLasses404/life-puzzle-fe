@@ -31,8 +31,7 @@ const detail = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
   createdAtUtc: '2026-12-01T09:00:00Z',
   updatedAtUtc: null,
   status: 'Active',
-  itemCount: items.length,
-  checkedItemCount: items.filter((i) => i.isChecked).length,
+  categories: [],
 })
 
 function setup(items: GroceryItemResponse[]) {
