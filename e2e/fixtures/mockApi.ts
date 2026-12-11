@@ -148,6 +148,11 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
     name: l.name,
     createdAtUtc: l.createdAtUtc,
     updatedAtUtc: l.updatedAtUtc,
+    status: l.status,
+    completedAtUtc: l.completedAtUtc ?? null,
+    completedByMemberId: l.completedByMemberId ?? null,
+    itemCount: l.items.length,
+    checkedItemCount: l.items.filter((i) => i.isChecked).length,
   })
   const [, listId, items, itemId, action] = path.split('/')
   const byPosition = (a: GroceryItemResponse, b: GroceryItemResponse) =>
@@ -165,6 +170,9 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
         items: [],
         createdAtUtc: now(),
         updatedAtUtc: null,
+        status: 'Active',
+        itemCount: 0,
+        checkedItemCount: 0,
       }
       lists.push(created)
       return json(route, summary(created), 201)

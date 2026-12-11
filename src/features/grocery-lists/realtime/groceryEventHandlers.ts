@@ -51,7 +51,11 @@ export function registerGroceryEventHandlers(
     void queryClient.invalidateQueries({ queryKey: detailKey(groceryListId) })
   })
 
+  // The overview shows item counts per list: refetch them whenever an item changes.
+  const refreshCounts = () => void queryClient.invalidateQueries({ queryKey: listsKey })
+
   const onItem = (item: Parameters<typeof upsertItem>[1]) => {
+    refreshCounts()
     if (isPending(item.groceryListId, item.id)) return
     updateDetail(item.groceryListId, (d) => upsertItem(d, item))
   }
@@ -68,7 +72,9 @@ export function registerGroceryEventHandlers(
     )
   })
   connection.on('GroceryItemDeleted', ({ householdId: from, groceryListId, groceryItemId }) => {
-    if (from !== householdId || isPending(groceryListId, groceryItemId)) return
+    if (from !== householdId) return
+    refreshCounts()
+    if (isPending(groceryListId, groceryItemId)) return
     updateDetail(groceryListId, (d) => removeItem(d, groceryItemId))
   })
 }

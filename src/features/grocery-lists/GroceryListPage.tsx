@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
@@ -21,14 +21,14 @@ import { DragGhost } from './components/DragGhost'
 import { GroceryItemRow } from './components/GroceryItemRow'
 import { GroceryItemSheet } from './components/GroceryItemSheet'
 import { GroceryListMenu } from './components/GroceryListMenu'
-import { GroceryListSwitcher } from './components/GroceryListSwitcher'
+import { CompleteListButton } from './components/CompleteListButton'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { groceryListKeys } from './api/groceryListKeys'
 import { groupByCategory, partitionItems, removeList } from './domain/groceryCache'
 import { groupKey } from './domain/groceryDrag'
+import { completedByText, isDone, listDate, shopperText } from './domain/groceryOverview'
 import { useItemDrag } from './useItemDrag'
-import { clearLastGroceryListId, setLastGroceryListId } from './lastGroceryList'
 import { useHouseholdRealtimeStatus } from '@/features/households/realtime/HouseholdRealtimeStatusContext'
 
 const NO_ITEMS: GroceryItemResponse[] = []
@@ -63,7 +63,6 @@ function GroceryListView({
   const toBuyHeadingId = useId()
   // A 404 also arrives after a remote delete, while the old data is still cached.
   const deleted = error instanceof ApiError && error.status === 404
-  const loaded = list !== undefined
   const items = list?.items ?? NO_ITEMS
   const { toBuy, checked } = partitionItems(items)
   const groups = groupByCategory(toBuy)
@@ -72,13 +71,8 @@ function GroceryListView({
   const dnd = useItemDrag({ items, groups, grouped, onMove: (request) => move.mutate(request) })
 
   useEffect(() => {
-    if (loaded && !deleted) setLastGroceryListId(householdId, listId)
-  }, [loaded, deleted, householdId, listId])
-
-  useEffect(() => {
     if (!deleted) return
-    clearLastGroceryListId(householdId, listId)
-    // The lists may still hold it (missed delete event): drop it so the section doesn't reopen it.
+    // The lists may still hold it (missed delete event): drop it so the overview doesn't show it.
     queryClient.setQueryData<GroceryListResponse[]>(groceryListKeys.lists(householdId), (lists) =>
       removeList(lists, listId),
     )
@@ -111,34 +105,40 @@ function GroceryListView({
   const open = (item: GroceryItemResponse) => {
     if (!dnd.justDropped()) setOpenItemId(item.id)
   }
+  const done = isDone(list)
   const renderRow = (item: GroceryItemResponse) => (
     <GroceryItemRow
       key={item.id}
       item={item}
+      readOnly={done}
       onToggle={(isChecked) => toggle(item, isChecked)}
       onOpen={() => open(item)}
-      drag={{ handleProps: dnd.handleProps(item), state: dnd.rowDrag(item) }}
+      drag={done ? undefined : { handleProps: dnd.handleProps(item), state: dnd.rowDrag(item) }}
     />
   )
 
   const shopperId = list.shopperMemberId ?? null
   const iAmShopper = shopperId !== null && shopperId === memberId
-  const otherShopper =
-    shopperId !== null && !iAmShopper ? members?.find((m) => m.id === shopperId) : undefined
+  const subtitle = done
+    ? `${listDate(list)} · ${list.items.length} varor · ${completedByText(list.completedByMemberId, members)}`
+    : `${listDate(list)} · ${toBuy.length} kvar · ${shopperText(shopperId, members)}`
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
+      <header className="flex flex-col gap-1">
+        <Link
+          to={paths.groceryLists(householdId)}
+          className="text-sm text-muted-foreground hover:underline"
+        >
+          Alla listor
+        </Link>
         <div className="flex items-center justify-between gap-2">
-          <GroceryListSwitcher householdId={householdId} current={list} />
+          <h1 className="text-xl font-semibold">{list.name}</h1>
           <GroceryListMenu householdId={householdId} list={list} />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">{`${toBuy.length} kvar`}</p>
-          <div className="flex items-center gap-2">
-            {otherShopper ? (
-              <span className="text-sm text-muted-foreground">{`${otherShopper.name} handlar`}</span>
-            ) : null}
+          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          {!done && (
             <Button
               type="button"
               size="sm"
@@ -148,7 +148,7 @@ function GroceryListView({
             >
               Jag handlar
             </Button>
-          </div>
+          )}
         </div>
       </header>
       {status === 'reconnecting' || status === 'offline' ? (
@@ -156,10 +156,12 @@ function GroceryListView({
           Återansluter…
         </p>
       ) : null}
-      {/* Hidden, not unmounted, during a drag so a half-typed name survives it. */}
-      <div hidden={dnd.dragging}>
-        <AddItemForm householdId={householdId} listId={listId} />
-      </div>
+      {!done && (
+        // Hidden, not unmounted, during a drag so a half-typed name survives it.
+        <div hidden={dnd.dragging}>
+          <AddItemForm householdId={householdId} listId={listId} />
+        </div>
+      )}
       {grouped ? (
         groups.map((group) => {
           const key = groupKey(group)
@@ -201,14 +203,16 @@ function GroceryListView({
             <h2 id={checkedHeadingId} className="text-sm font-medium text-muted-foreground">
               {`Avbockat (${checked.length})`}
             </h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => clearChecked.mutate({ itemIds: checked.map((i) => i.id) })}
-            >
-              Rensa
-            </Button>
+            {!done && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => clearChecked.mutate({ itemIds: checked.map((i) => i.id) })}
+              >
+                Rensa
+              </Button>
+            )}
           </div>
           <ul
             aria-label="Avbockat"
@@ -218,6 +222,7 @@ function GroceryListView({
               <GroceryItemRow
                 key={item.id}
                 item={item}
+                readOnly={done}
                 onToggle={(isChecked) => toggle(item, isChecked)}
                 onOpen={() => open(item)}
               />
@@ -231,12 +236,17 @@ function GroceryListView({
       {dnd.ghost && (
         <DragGhost name={dnd.ghost.name} category={dnd.ghost.label} origin={dnd.ghost.origin} />
       )}
-      <GroceryItemSheet
-        householdId={householdId}
-        listId={listId}
-        item={list.items.find((i) => i.id === openItemId) ?? null}
-        onClose={() => setOpenItemId(null)}
-      />
+      {!done && (
+        <>
+          <GroceryItemSheet
+            householdId={householdId}
+            listId={listId}
+            item={list.items.find((i) => i.id === openItemId) ?? null}
+            onClose={() => setOpenItemId(null)}
+          />
+          <CompleteListButton householdId={householdId} list={list} />
+        </>
+      )}
     </div>
   )
 }

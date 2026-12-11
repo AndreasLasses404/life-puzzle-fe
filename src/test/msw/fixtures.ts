@@ -153,6 +153,11 @@ export const groceryListIca = {
   name: 'ICA',
   createdAtUtc: '2026-12-02T08:00:00Z',
   updatedAtUtc: null,
+  status: 'Active',
+  completedAtUtc: null,
+  completedByMemberId: null,
+  itemCount: 2,
+  checkedItemCount: 1,
 } satisfies GroceryListResponse
 
 export const groceryListSystemet = {
@@ -161,6 +166,11 @@ export const groceryListSystemet = {
   name: 'Systemet',
   createdAtUtc: '2026-12-01T08:00:00Z',
   updatedAtUtc: null,
+  status: 'Active',
+  completedAtUtc: null,
+  completedByMemberId: null,
+  itemCount: 0,
+  checkedItemCount: 0,
 } satisfies GroceryListResponse
 
 export const groceryItemMilk = {

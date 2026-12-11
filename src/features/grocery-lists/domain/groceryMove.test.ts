@@ -28,6 +28,9 @@ const detail = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
   items,
   createdAtUtc: '2026-12-01T09:00:00Z',
   updatedAtUtc: null,
+  status: 'Active',
+  itemCount: items.length,
+  checkedItemCount: items.filter((i) => i.isChecked).length,
 })
 
 const order = (d: GroceryListDetailResponse | undefined, category: string | null) =>

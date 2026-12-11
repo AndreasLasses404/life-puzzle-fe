@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
-import { setLastGroceryListId } from '@/features/grocery-lists/lastGroceryList'
 import { newListSearch } from '@/features/grocery-lists/newListParam'
 import type { GroceryListDetailResponse, ScheduleEventResponse } from '@/shared/api/types'
 import { formatMoney } from '@/shared/domain/money'
@@ -140,10 +139,10 @@ describe('HomePage', () => {
     )
   })
 
-  it('shows items left in the last used list', async () => {
+  it('shows items left in the newest active list', async () => {
     mockHouseholdData({ months: [monthDec2026] })
-    mockGroceryData([groceryListIcaDetail, systemet])
-    setLastGroceryListId(household.id, systemet.id)
+    const newer = { ...systemet, createdAtUtc: '2026-12-03T08:00:00Z' }
+    mockGroceryData([groceryListIcaDetail, newer])
     renderHome()
     const card = await screen.findByRole('link', { name: /Inköpslista/ })
     expect(await within(card).findByText('5 kvar')).toBeInTheDocument()
@@ -151,11 +150,24 @@ describe('HomePage', () => {
     expect(card).toHaveAttribute('href', paths.groceryList(household.id, systemet.id))
   })
 
+  it('skips done lists', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    const done = {
+      ...systemet,
+      createdAtUtc: '2026-12-03T08:00:00Z',
+      status: 'Done' as const,
+      completedAtUtc: '2026-12-04T12:00:00Z',
+    }
+    mockGroceryData([groceryListIcaDetail, done])
+    renderHome()
+    const card = await screen.findByRole('link', { name: /Inköpslista/ })
+    expect(card).toHaveAttribute('href', paths.groceryList(household.id, groceryListIcaDetail.id))
+  })
+
   describe('shopper on the grocery card', () => {
     const renderWithShopper = async (shopperMemberId: string | null | undefined) => {
       mockHouseholdData({ months: [monthDec2026] })
       mockGroceryData([{ ...systemet, shopperMemberId }])
-      setLastGroceryListId(household.id, systemet.id)
       renderHome()
       const card = await screen.findByRole('link', { name: /Inköpslista/ })
       await within(card).findByText('5 kvar')

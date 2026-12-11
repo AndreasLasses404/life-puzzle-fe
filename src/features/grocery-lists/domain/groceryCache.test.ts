@@ -20,6 +20,9 @@ const list = (id: string, createdAtUtc: string, name = id): GroceryListResponse 
   name,
   createdAtUtc,
   updatedAtUtc: null,
+  status: 'Active',
+  itemCount: 0,
+  checkedItemCount: 0,
 })
 
 const item = (
@@ -45,6 +48,9 @@ const detail = (items: GroceryItemResponse[]): GroceryListDetailResponse => ({
   items,
   createdAtUtc: '2026-12-01T10:00:00Z',
   updatedAtUtc: null,
+  status: 'Active',
+  itemCount: 0,
+  checkedItemCount: 0,
 })
 
 describe('list reducers', () => {
@@ -94,6 +100,21 @@ describe('list reducers', () => {
       shopperMemberId: null,
     })
     expect(cleared?.shopperMemberId).toBeNull()
+  })
+
+  it('applyListToDetail copies the status and completion', () => {
+    const d = detail([])
+    const done = applyListToDetail(d, {
+      ...list('l1', d.createdAtUtc),
+      status: 'Done',
+      completedAtUtc: '2026-12-05T12:00:00Z',
+      completedByMemberId: 'm1',
+    })
+    expect(done).toMatchObject({
+      status: 'Done',
+      completedAtUtc: '2026-12-05T12:00:00Z',
+      completedByMemberId: 'm1',
+    })
   })
 })
 

@@ -60,9 +60,9 @@ describe('GroceryListPage', () => {
   it('shows how many are left under the heading', async () => {
     renderList()
     await screen.findByRole('heading', { level: 1, name: 'ICA' })
-    expect(screen.getByText('1 kvar')).toBeInTheDocument()
+    expect(screen.getByText(/· 1 kvar ·/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Mjölk' }))
-    expect(screen.getByText('0 kvar')).toBeInTheDocument()
+    expect(screen.getByText(/· 0 kvar ·/)).toBeInTheDocument()
   })
 
   it('adds an item and keeps focus in Vara', async () => {
@@ -127,7 +127,10 @@ describe('GroceryListPage', () => {
       }),
     )
     expect(await screen.findByText('Listan togs bort.')).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Systemet' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Inköpslistor' }),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Systemet/ })).toBeInTheDocument()
   })
 
   it('a list that 404s is dropped from the lists so the section does not bounce back to it', async () => {
@@ -156,7 +159,11 @@ describe('GroceryListPage', () => {
       groceryListSystemet,
     ])
     renderWithProviders(null, { routes: appRoutes, route: listRoute, queryClient })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Systemet' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Inköpslistor' }),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Systemet/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /ICA/ })).not.toBeInTheDocument()
     expect(icaRequests).toBe(1)
   })
 
@@ -190,13 +197,13 @@ describe('GroceryListPage', () => {
 
     it('shows another shopper and lets the caller take over', async () => {
       renderList(createFakeHouseholdHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
-      expect(await screen.findByText('Anna handlar')).toBeInTheDocument()
+      expect(await screen.findByText(/Anna handlar/)).toBeInTheDocument()
       const button = await toggleButton()
       expect(button).toBeEnabled()
       expect(button).toHaveAttribute('aria-pressed', 'false')
       await userEvent.click(button)
       expect(button).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Anna handlar/)).not.toBeInTheDocument()
     })
 
     it('follows GroceryListUpdated events, including a clear', async () => {
@@ -204,7 +211,7 @@ describe('GroceryListPage', () => {
       await toggleButton()
       await live()
       act(() => hub.emit('GroceryListUpdated', { ...groceryListIca, shopperMemberId: ids.anna }))
-      expect(await screen.findByText('Anna handlar')).toBeInTheDocument()
+      expect(await screen.findByText(/Anna handlar/)).toBeInTheDocument()
       act(() => hub.emit('GroceryListUpdated', { ...groceryListIca, shopperMemberId: ids.erik }))
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Jag handlar' })).toHaveAttribute(
@@ -212,7 +219,7 @@ describe('GroceryListPage', () => {
           'true',
         ),
       )
-      expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Anna handlar/)).not.toBeInTheDocument()
       act(() => hub.emit('GroceryListUpdated', { ...groceryListIca, shopperMemberId: null }))
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Jag handlar' })).toHaveAttribute(
@@ -220,8 +227,9 @@ describe('GroceryListPage', () => {
           'false',
         ),
       )
-      expect(screen.queryByText('Anna handlar')).not.toBeInTheDocument()
-      expect(screen.queryByText('Erik handlar')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Anna handlar/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Erik handlar/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Inte påbörjad/)).toBeInTheDocument()
     })
   })
 
@@ -282,7 +290,7 @@ describe('GroceryListPage', () => {
       expect(screen.queryByRole('list', { name: 'Att köpa' })).not.toBeInTheDocument()
       // Ticked items stay flat at the bottom and the count is unchanged.
       expect(within(ticked()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
-      expect(screen.getByText('5 kvar')).toBeInTheDocument()
+      expect(screen.getByText(/· 5 kvar ·/)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Rensa' })).toBeInTheDocument()
     })
 
@@ -500,7 +508,7 @@ describe('GroceryListPage', () => {
       await waitFor(() => expect(ica(store)?.items.map((i) => i.name)).toEqual(['Mjölk']))
     })
 
-    it('renames the list (heading and switcher update)', async () => {
+    it('renames the list', async () => {
       renderList()
       await userEvent.click(await screen.findByRole('button', { name: 'Fler val för listan' }))
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Byt namn' }))
@@ -511,20 +519,120 @@ describe('GroceryListPage', () => {
       await userEvent.type(name, 'Willys')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'Willys' })).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'Byt lista, nu Willys' }))
-      expect(await screen.findByRole('menuitem', { name: 'Willys' })).toBeInTheDocument()
     })
 
-    it('deletes the list after confirming and lands on the section', async () => {
+    it('deletes the list after confirming and lands on the overview', async () => {
       const { store } = renderList()
       await userEvent.click(await screen.findByRole('button', { name: 'Fler val för listan' }))
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Ta bort lista' }))
       const confirm = await screen.findByRole('alertdialog', { name: 'Ta bort lista?' })
       expect(confirm).toHaveTextContent('Listan ICA och alla varor i den tas bort.')
       await userEvent.click(within(confirm).getByRole('button', { name: 'Ta bort' }))
-      expect(await screen.findByRole('heading', { level: 1, name: 'Systemet' })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Inköpslistor' }),
+      ).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: /Systemet/ })).toBeInTheDocument()
       expect(store.map((l) => l.name)).toEqual(['Systemet'])
       expect(screen.queryByText('Listan togs bort.')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('header', () => {
+    it('links back to the overview and shows the subtitle of an active list', async () => {
+      renderList(createFakeHouseholdHub(), { ...groceryListIcaDetail, shopperMemberId: ids.anna })
+      expect(await screen.findByRole('link', { name: 'Alla listor' })).toHaveAttribute(
+        'href',
+        `/hushall/${ids.household}/inkopslistor`,
+      )
+      expect(await screen.findByText('ons 2 dec · 1 kvar · Anna handlar')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Klar med handlingen' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Byt lista/ })).not.toBeInTheDocument()
+    })
+
+    it('goes back to the overview from "Alla listor"', async () => {
+      renderList()
+      await userEvent.click(await screen.findByRole('link', { name: 'Alla listor' }))
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Inköpslistor' }),
+      ).toBeInTheDocument()
+    })
+  })
+
+  describe('completing', () => {
+    it('asks for confirmation, completes and turns the list read-only', async () => {
+      const { store } = renderList()
+      await userEvent.click(await screen.findByRole('button', { name: 'Klar med handlingen' }))
+      const confirm = await screen.findByRole('alertdialog', { name: 'Klar med handlingen?' })
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Avbryt' }))
+      expect(store.find((l) => l.id === ids.groceryListIca)?.status).toBe('Active')
+      expect(screen.getByLabelText('Vara')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Klar med handlingen' }))
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Klar' }),
+      )
+      await waitFor(() => expect(screen.queryByLabelText('Vara')).not.toBeInTheDocument())
+      expect(store.find((l) => l.id === ids.groceryListIca)?.status).toBe('Done')
+      expect(screen.queryByRole('button', { name: 'Klar med handlingen' })).not.toBeInTheDocument()
+      expect(screen.getByText(/· 2 varor · Klar av Erik/)).toBeInTheDocument()
+    })
+
+    it('turns an open list read-only on a GroceryListUpdated event', async () => {
+      const { hub, live } = renderList()
+      await screen.findByLabelText('Vara')
+      await live()
+      act(() =>
+        hub.emit('GroceryListUpdated', {
+          ...groceryListIca,
+          status: 'Done',
+          completedAtUtc: '2026-12-05T12:00:00Z',
+          completedByMemberId: ids.anna,
+        }),
+      )
+      await waitFor(() => expect(screen.queryByLabelText('Vara')).not.toBeInTheDocument())
+      expect(screen.getByText(/lör 5 dec · 2 varor · Klar av Anna/)).toBeInTheDocument()
+    })
+  })
+
+  describe('done list', () => {
+    const doneIca: GroceryListDetailResponse = {
+      ...groceryListIcaDetail,
+      status: 'Done',
+      completedAtUtc: '2026-12-05T12:00:00Z',
+      completedByMemberId: ids.anna,
+    }
+
+    it('is read-only', async () => {
+      renderList(createFakeHouseholdHub(), doneIca)
+      expect(await screen.findByText('lör 5 dec · 2 varor · Klar av Anna')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Vara')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Lägg till' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Jag handlar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Rensa' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Klar med handlingen' })).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Mjölk' })).toBeDisabled()
+      expect(screen.getByRole('checkbox', { name: 'Bröd' })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByText('Mjölk'))
+      expect(screen.queryByRole('dialog', { name: 'Ändra vara' })).not.toBeInTheDocument()
+    })
+
+    it('can still be renamed and deleted from the menu', async () => {
+      const { store } = renderList(createFakeHouseholdHub(), doneIca)
+      await userEvent.click(await screen.findByRole('button', { name: 'Fler val för listan' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Byt namn' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Byt namn' })
+      const name = within(dialog).getByLabelText('Namn')
+      await userEvent.clear(name)
+      await userEvent.type(name, 'Willys')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Willys' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Fler val för listan' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Ta bort lista' }))
+      const confirm = await screen.findByRole('alertdialog', { name: 'Ta bort lista?' })
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Ta bort' }))
+      await waitFor(() => expect(store.map((l) => l.name)).toEqual(['Systemet']))
     })
   })
 })

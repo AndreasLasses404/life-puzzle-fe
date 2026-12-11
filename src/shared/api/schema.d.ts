@@ -133,6 +133,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the list as done, recording when and by which member. */
+        post: operations["CompleteGroceryList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{householdId}/grocery-lists/{groceryListId}/low-stock-imports": {
         parameters: {
             query?: never;
@@ -630,6 +647,16 @@ export interface components {
             createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
+            /** @enum {string} */
+            status: "Active" | "Done";
+            /** Format: date-time */
+            completedAtUtc?: string | null;
+            /** Format: uuid */
+            completedByMemberId?: string | null;
+            /** Format: int32 */
+            itemCount: number;
+            /** Format: int32 */
+            checkedItemCount: number;
         };
         GroceryListResponse: {
             /** Format: uuid */
@@ -643,6 +670,16 @@ export interface components {
             createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc?: string | null;
+            /** @enum {string} */
+            status: "Active" | "Done";
+            /** Format: date-time */
+            completedAtUtc?: string | null;
+            /** Format: uuid */
+            completedByMemberId?: string | null;
+            /** Format: int32 */
+            itemCount: number;
+            /** Format: int32 */
+            checkedItemCount: number;
         };
         GroceryListResponsePagedResponse: {
             items: components["schemas"]["GroceryListResponse"][];
@@ -1758,6 +1795,38 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteGroceryList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryListResponse"];
                 };
             };
             /** @description Not Found */
