@@ -25,6 +25,11 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     createdAtUtc: list.createdAtUtc,
     updatedAtUtc: list.updatedAtUtc,
     shopperMemberId: list.shopperMemberId ?? null,
+    status: list.status,
+    completedAtUtc: list.completedAtUtc ?? null,
+    completedByMemberId: list.completedByMemberId ?? null,
+    itemCount: list.items.length,
+    checkedItemCount: list.items.filter((i) => i.isChecked).length,
   })
   const find = (id: unknown) => lists.find((l) => l.id === id)
   const notFound = (errorCode: string) =>
@@ -46,13 +51,31 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
         items: [],
         createdAtUtc: now(),
         updatedAtUtc: null,
+        status: 'Active' as const,
+        completedAtUtc: null,
+        completedByMemberId: null,
+        itemCount: 0,
+        checkedItemCount: 0,
       }
       lists.push(list)
       return HttpResponse.json(summary(list), { status: 201 })
     }),
     http.get(`${base}/:listId`, ({ params }) => {
       const list = find(params.listId)
-      return list ? HttpResponse.json(list) : notFound('GroceryList.NotFound')
+      return list
+        ? HttpResponse.json({ ...list, ...summary(list), items: list.items })
+        : notFound('GroceryList.NotFound')
+    }),
+    http.post(`${base}/:listId/complete`, ({ params }) => {
+      const list = find(params.listId)
+      if (!list) return notFound('GroceryList.NotFound')
+      Object.assign(list, {
+        status: 'Done',
+        completedAtUtc: now(),
+        completedByMemberId: ids.erik,
+        updatedAtUtc: now(),
+      })
+      return HttpResponse.json(summary(list))
     }),
     http.put(`${base}/:listId`, async ({ params, request }) => {
       const list = find(params.listId)

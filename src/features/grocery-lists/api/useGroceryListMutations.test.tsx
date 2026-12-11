@@ -12,9 +12,9 @@ import {
 } from '@/test/msw/fixtures'
 import { server } from '@/test/msw/server'
 import { createProviders } from '@/test/renderWithProviders'
-import { getLastGroceryListId, setLastGroceryListId } from '../lastGroceryList'
 import { groceryListKeys } from './groceryListKeys'
 import {
+  useCompleteGroceryList,
   useCreateGroceryList,
   useDeleteGroceryList,
   useRenameGroceryList,
@@ -167,16 +167,39 @@ describe('list mutations', () => {
     })
   })
 
-  it('delete removes from lists and clears last-used', async () => {
+  it('complete marks the list done in lists and detail', async () => {
+    const completed = {
+      ...groceryListIca,
+      status: 'Done' as const,
+      completedAtUtc: '2026-12-05T12:00:00Z',
+      completedByMemberId: ids.erik,
+    }
+    server.use(
+      http.post(`${base}/${ids.groceryListIca}/complete`, () => HttpResponse.json(completed)),
+    )
+    const { queryClient, wrapper } = setup()
+    const { result } = renderHook(() => useCompleteGroceryList(ids.household, ids.groceryListIca), {
+      wrapper,
+    })
+    act(() => result.current.mutate())
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(queryClient.getQueryData<GroceryListResponse[]>(listsKey)?.[0]).toEqual(completed)
+    expect(queryClient.getQueryData<GroceryListDetailResponse>(detailKey)).toMatchObject({
+      status: 'Done',
+      completedAtUtc: '2026-12-05T12:00:00Z',
+      completedByMemberId: ids.erik,
+      items: groceryListIcaDetail.items,
+    })
+  })
+
+  it('delete removes from lists', async () => {
     server.use(
       http.delete(`${base}/${ids.groceryListIca}`, () => new HttpResponse(null, { status: 204 })),
     )
-    setLastGroceryListId(ids.household, ids.groceryListIca)
     const { queryClient, wrapper } = setup()
     const { result } = renderHook(() => useDeleteGroceryList(ids.household), { wrapper })
     act(() => result.current.mutate(ids.groceryListIca))
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(queryClient.getQueryData<GroceryListResponse[]>(listsKey)).toEqual([groceryListSystemet])
-    expect(getLastGroceryListId(ids.household)).toBeNull()
   })
 })

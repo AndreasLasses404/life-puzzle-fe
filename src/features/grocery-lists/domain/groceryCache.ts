@@ -54,6 +54,11 @@ export function applyListToDetail(detail: Detail, list: GroceryListResponse): De
     name: list.name,
     updatedAtUtc: list.updatedAtUtc,
     shopperMemberId: list.shopperMemberId,
+    status: list.status,
+    completedAtUtc: list.completedAtUtc,
+    completedByMemberId: list.completedByMemberId,
+    itemCount: list.itemCount,
+    checkedItemCount: list.checkedItemCount,
   }
 }
 

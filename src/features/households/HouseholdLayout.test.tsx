@@ -164,7 +164,9 @@ describe('HouseholdLayout realtime', () => {
       await userEvent.click(within(sheet).getByRole('link', { name }))
     }
     await openFromSheet(/Inköpslista/)
-    expect(await screen.findByRole('list', { name: 'Att köpa' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Inköpslistor' }),
+    ).toBeInTheDocument()
     await openFromSheet(/Skafferi/)
     expect(await screen.findByRole('list', { name: 'Varor' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Hem' }))

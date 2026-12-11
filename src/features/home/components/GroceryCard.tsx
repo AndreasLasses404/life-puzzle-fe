@@ -3,21 +3,19 @@ import { useCurrentHousehold } from '@/features/households/CurrentHouseholdConte
 import { useMembers } from '@/features/members/api/useMembers'
 import { useGroceryList, useGroceryLists } from '@/features/grocery-lists/api/useGroceryLists'
 import { partitionItems } from '@/features/grocery-lists/domain/groceryCache'
-import { getLastGroceryListId, pickDefaultList } from '@/features/grocery-lists/lastGroceryList'
+import { activeLists } from '@/features/grocery-lists/domain/groceryOverview'
 import { newListSearch } from '@/features/grocery-lists/newListParam'
 import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { cardTitle, smallCard } from './cardStyles'
 
-/** Items left in the last used (else newest) grocery list. Not live: refreshes like any query. */
+/** Items left in the newest active grocery list. Not live: refreshes like any query. */
 export function GroceryCard({ householdId }: { householdId: string }) {
   const { memberId } = useCurrentHousehold()
   const members = useMembers(householdId)
   const lists = useGroceryLists(householdId)
-  const picked = lists.data
-    ? pickDefaultList(lists.data, getLastGroceryListId(householdId))
-    : undefined
+  const picked = lists.data ? activeLists(lists.data)[0] : undefined
   const list = useGroceryList(householdId, picked?.id ?? '', { enabled: picked !== undefined })
 
   if (lists.error && !lists.data)
