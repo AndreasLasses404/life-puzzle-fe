@@ -15,7 +15,7 @@ export const paths = {
   economy,
   economyMonth: (householdId: string, ym: YearMonth | string) =>
     `${economy(householdId)}/manad/${typeof ym === 'string' ? ym : toRouteParam(ym)}`,
-  /** Grocery lists section root: redirects to the last used or newest list. */
+  /** Grocery lists section root: overview of all lists. */
   groceryLists,
   groceryList: (householdId: string, listId: string) => `${groceryLists(householdId)}/${listId}`,
   /** Schedule section; the shown date and view are the `datum` and `vy` search params. */

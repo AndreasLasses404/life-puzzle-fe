@@ -4,7 +4,6 @@ import { ApiError, unwrap } from '@/shared/api/apiError'
 import type { GroceryListDetailResponse, GroceryListResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { applyListToDetail, removeList, upsertList } from '../domain/groceryCache'
-import { clearLastGroceryListId } from '../lastGroceryList'
 import { groceryListKeys } from './groceryListKeys'
 
 type Lists = GroceryListResponse[] | undefined
@@ -122,7 +121,29 @@ export function useDeleteGroceryList(householdId: string) {
       queryClient.setQueryData<Lists>(groceryListKeys.lists(householdId), (lists) =>
         removeList(lists, listId),
       )
-      clearLastGroceryListId(householdId, listId)
+    },
+  })
+}
+
+/** Marks the list done; the response replaces the cached list so it turns read-only at once. */
+export function useCompleteGroceryList(householdId: string, listId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/api/households/{householdId}/grocery-lists/{groceryListId}/complete', {
+          params: { path: { householdId, groceryListId: listId } },
+        }),
+      ),
+    onSuccess: (list) => {
+      queryClient.setQueryData<Lists>(groceryListKeys.lists(householdId), (lists) =>
+        upsertList(lists, list),
+      )
+      queryClient.setQueryData<GroceryListDetailResponse>(
+        groceryListKeys.detail(householdId, listId),
+        (detail) => applyListToDetail(detail, list),
+      )
     },
   })
 }
