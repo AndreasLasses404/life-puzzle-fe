@@ -1,12 +1,22 @@
 import { http, HttpResponse } from 'msw'
 import type {
   GroceryItemResponse,
+  GroceryItemsReorderedEvent,
   GroceryListDetailResponse,
   GroceryListResponse,
 } from '@/shared/api/types'
 import { API_BASE_URL, ids } from './fixtures'
 import { page } from './layoutHandlers'
 import { server } from './server'
+
+/** The server's order inside a (list, raw category) group: position, then oldest first. */
+const byPosition = (a: GroceryItemResponse, b: GroceryItemResponse) =>
+  a.position - b.position || a.createdAtUtc.localeCompare(b.createdAtUtc)
+const groupOf = (list: GroceryListDetailResponse, category: string | null) =>
+  list.items.filter((i) => (i.category ?? null) === category).sort(byPosition)
+/** Where a new item, or one that changed category, goes: the end of its group. */
+const endOf = (list: GroceryListDetailResponse, category: string | null) =>
+  Math.max(-1, ...groupOf(list, category).map((i) => i.position)) + 1
 
 let sequence = 0
 const nextId = () => `dddddddd-dddd-4ddd-8ddd-${String(++sequence).padStart(12, '0')}`
@@ -52,7 +62,9 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
     }),
     http.get(`${base}/:listId`, ({ params }) => {
       const list = find(params.listId)
-      return list ? HttpResponse.json(list) : notFound('GroceryList.NotFound')
+      return list
+        ? HttpResponse.json({ ...list, items: [...list.items].sort(byPosition) })
+        : notFound('GroceryList.NotFound')
     }),
     http.put(`${base}/:listId`, async ({ params, request }) => {
       const list = find(params.listId)
@@ -88,6 +100,7 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
         quantity: body.quantity ?? null,
         category: body.category ?? null,
         isChecked: false,
+        position: endOf(list, body.category ?? null),
         createdAtUtc: now(),
         updatedAtUtc: null,
       }
@@ -95,11 +108,15 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       return HttpResponse.json(item, { status: 201 })
     }),
     http.put(`${base}/:listId/items/:itemId`, async ({ params, request }) => {
-      const item = find(params.listId)?.items.find((i) => i.id === params.itemId)
-      if (!item) return notFound('GroceryItem.NotFound')
+      const list = find(params.listId)
+      const item = list?.items.find((i) => i.id === params.itemId)
+      if (!list || !item) return notFound('GroceryItem.NotFound')
       // Like the backend, PUT replaces the item: a nullable field left out of the body is cleared.
       const body = (await request.json()) as Partial<GroceryItemResponse>
+      const category = body.category ?? null
+      const position = category === (item.category ?? null) ? item.position : endOf(list, category)
       Object.assign(item, {
+        position,
         name: body.name,
         isChecked: body.isChecked,
         quantity: body.quantity ?? null,
@@ -109,6 +126,30 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
         updatedAtUtc: now(),
       })
       return HttpResponse.json(item)
+    }),
+    http.put(`${base}/:listId/items/:itemId/position`, async ({ params, request }) => {
+      const list = find(params.listId)
+      const item = list?.items.find((i) => i.id === params.itemId)
+      if (!list || !item) return notFound('GroceryItem.NotFound')
+      const body = (await request.json()) as { category: string | null; position: number }
+      if (body.position < 0) return HttpResponse.json({ status: 400 }, { status: 400 })
+      // Like the backend: the target group is renumbered 0..n-1 with the item at the index (last
+      // when past the end), the source group too if the category changed. updatedAtUtc stays.
+      const source = item.category ?? null
+      const target = body.category ?? null
+      const group = groupOf(list, target).filter((i) => i.id !== item.id)
+      group.splice(Math.min(body.position, group.length), 0, item)
+      item.category = target
+      const changed = [...group]
+      if (source !== target) changed.push(...groupOf(list, source))
+      for (const [index, member] of changed.entries())
+        member.position = index < group.length ? index : index - group.length
+      const event: GroceryItemsReorderedEvent = {
+        householdId: list.householdId,
+        groceryListId: list.id,
+        items: structuredClone(changed),
+      }
+      return HttpResponse.json(event)
     }),
     http.delete(`${base}/:listId/items/:itemId`, ({ params }) => {
       const list = find(params.listId)

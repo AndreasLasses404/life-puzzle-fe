@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MoveGroceryItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{householdId}/grocery-lists": {
         parameters: {
             query?: never;
@@ -576,6 +592,8 @@ export interface components {
             pantryItemId?: string | null;
             /** Format: double */
             pantryQuantity?: number | null;
+            /** Format: int32 */
+            position: number;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -591,6 +609,13 @@ export interface components {
             totalCount: number;
             /** Format: int32 */
             readonly totalPages: number;
+        };
+        GroceryItemsReorderedEvent: {
+            /** Format: uuid */
+            householdId: string;
+            /** Format: uuid */
+            groceryListId: string;
+            items: components["schemas"]["GroceryItemResponse"][];
         };
         GroceryListDetailResponse: {
             /** Format: uuid */
@@ -815,6 +840,11 @@ export interface components {
             totalCount: number;
             /** Format: int32 */
             readonly totalPages: number;
+        };
+        MoveGroceryItemRequest: {
+            category?: string | null;
+            /** Format: int32 */
+            position: number;
         };
         MyInvitationResponse: {
             /** Format: uuid */
@@ -1453,6 +1483,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MoveGroceryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+                groceryItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveGroceryItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryItemsReorderedEvent"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Not Found */
             404: {

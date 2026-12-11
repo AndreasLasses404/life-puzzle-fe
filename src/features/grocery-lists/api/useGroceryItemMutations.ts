@@ -4,6 +4,7 @@ import { ApiError, unwrap } from '@/shared/api/apiError'
 import type { GroceryItemResponse, GroceryListDetailResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { removeItem, upsertItem } from '../domain/groceryCache'
+import { affectedItems, applyMove, rawCategory } from '../domain/groceryMove'
 import { groceryListKeys } from './groceryListKeys'
 
 type Detail = GroceryListDetailResponse | undefined
@@ -129,6 +130,63 @@ export function useUpdateGroceryItem(householdId: string, listId: string) {
     onError: (error, { itemId }, context) => {
       if (context && cache.latestChange(itemId) === context.change)
         cache.restore(context.previous, error)
+    },
+  })
+}
+
+export interface MoveItemVariables {
+  itemId: string
+  /** The raw category to put the item in (its current one for a move inside a group). */
+  category: string | null
+  /** Index in the target server group (ticked items included), not a neighbour's `position`. */
+  position: number
+}
+
+/**
+ * Moves an item inside its category or into another one. The cache follows at once, the way the
+ * server renumbers; the response (every item of the changed groups) then replaces it. Positions of
+ * the other items are only touched when no change of their own is in flight.
+ */
+export function useMoveGroceryItem(householdId: string, listId: string) {
+  const api = useApi()
+  const cache = useItemCache(householdId, listId)
+  const pending = (id: string) => hasPendingItemMutation(cache.queryClient, householdId, listId, id)
+  return useMutation({
+    mutationKey: cache.mutationKey,
+    mutationFn: async ({ itemId, ...body }: MoveItemVariables) =>
+      unwrap(
+        await api.PUT(
+          '/api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}/position',
+          { params: { path: { householdId, groceryListId: listId, groceryItemId: itemId } }, body },
+        ),
+      ),
+    onMutate: async ({ itemId, category, position }) => {
+      const change = cache.latestChange(itemId)
+      const items =
+        cache.queryClient.getQueryData<GroceryListDetailResponse>(
+          groceryListKeys.detail(householdId, listId),
+        )?.items ?? []
+      const moved = items.find((i) => i.id === itemId)
+      const ids = moved
+        ? affectedItems(items, rawCategory(moved), category).map((i) => i.id)
+        : [itemId]
+      const previous = await cache.begin(ids)
+      cache.update((d) => applyMove(d, itemId, category, position))
+      return { previous, change }
+    },
+    onSuccess: ({ items }, { itemId }, context) => {
+      const own = cache.latestChange(itemId) === context.change
+      for (const item of items) {
+        if (item.id === itemId ? own : !pending(item.id))
+          cache.update((d) => upsertItem(d, item, { force: true }))
+      }
+    },
+    onError: (error, { itemId }, context) => {
+      if (!context || cache.latestChange(itemId) !== context.change) return
+      cache.restore(
+        context.previous.filter((i) => i.id === itemId || !pending(i.id)),
+        error,
+      )
     },
   })
 }

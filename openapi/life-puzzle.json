@@ -719,6 +719,85 @@
         }
       }
     },
+    "/api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}/position": {
+      "put": {
+        "tags": [
+          "Grocery lists"
+        ],
+        "operationId": "MoveGroceryItem",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "groceryListId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "groceryItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveGroceryItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryItemsReorderedEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/grocery-lists": {
       "get": {
         "tags": [
@@ -4038,7 +4117,8 @@
           "groceryListId",
           "id",
           "isChecked",
-          "name"
+          "name",
+          "position"
         ],
         "type": "object",
         "properties": {
@@ -4073,6 +4153,10 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
           },
           "createdAtUtc": {
             "type": "string",
@@ -4118,6 +4202,31 @@
             "type": "integer",
             "format": "int32",
             "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GroceryItemsReorderedEvent": {
+        "required": [
+          "groceryListId",
+          "householdId",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "householdId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groceryListId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroceryItemResponse"
+            }
           }
         },
         "additionalProperties": false
@@ -4817,6 +4926,23 @@
             "type": "integer",
             "format": "int32",
             "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "MoveGroceryItemRequest": {
+        "required": [
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false

@@ -146,7 +146,9 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
     createdAtUtc: l.createdAtUtc,
     updatedAtUtc: l.updatedAtUtc,
   })
-  const [, listId, items, itemId] = path.split('/')
+  const [, listId, items, itemId, action] = path.split('/')
+  const byPosition = (a: GroceryItemResponse, b: GroceryItemResponse) =>
+    a.position - b.position || a.createdAtUtc.localeCompare(b.createdAtUtc)
   const list = lists.find((l) => l.id === listId)
   const notFound = () => json(route, { status: 404, errorCode: 'GroceryList.NotFound' }, 404)
 
@@ -167,7 +169,7 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
   }
   if (!list) return notFound()
   if (!items) {
-    if (method === 'GET') return json(route, list)
+    if (method === 'GET') return json(route, { ...list, items: [...list.items].sort(byPosition) })
     if (method === 'PUT') {
       list.name = (request.postDataJSON() as { name: string }).name
       return json(route, summary(list))
@@ -178,12 +180,17 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
     }
   }
   if (!itemId && method === 'POST') {
-    const body = request.postDataJSON() as { name: string; quantity: string | null }
+    const body = request.postDataJSON() as {
+      name: string
+      quantity: string | null
+      category?: string | null
+    }
     const item: GroceryItemResponse = {
       ...body,
       id: crypto.randomUUID(),
       groceryListId: list.id,
       isChecked: false,
+      position: list.items.filter((i) => (i.category ?? null) === (body.category ?? null)).length,
       createdAtUtc: now(),
       updatedAtUtc: null,
     }
@@ -192,6 +199,27 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
   }
   const item = list.items.find((i) => i.id === itemId)
   if (!item) return json(route, { status: 404, errorCode: 'GroceryItem.NotFound' }, 404)
+  if (method === 'PUT' && action === 'position') {
+    // Like the backend: renumber the target group 0..n-1 (and the source group), return both.
+    const body = request.postDataJSON() as { category: string | null; position: number }
+    const source = item.category ?? null
+    const target = body.category ?? null
+    const group = list.items
+      .filter((i) => (i.category ?? null) === target && i.id !== item.id)
+      .sort(byPosition)
+    group.splice(Math.min(body.position, group.length), 0, item)
+    item.category = target
+    const left =
+      source === target
+        ? []
+        : list.items.filter((i) => (i.category ?? null) === source).sort(byPosition)
+    for (const members of [group, left]) members.forEach((m, index) => (m.position = index))
+    return json(route, {
+      householdId: list.householdId,
+      groceryListId: list.id,
+      items: [...group, ...left],
+    })
+  }
   if (method === 'PUT') {
     Object.assign(item, request.postDataJSON(), { updatedAtUtc: now() })
     return json(route, item)

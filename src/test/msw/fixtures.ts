@@ -169,6 +169,7 @@ export const groceryItemMilk = {
   name: 'Mjölk',
   quantity: '2 l',
   isChecked: false,
+  position: 0,
   createdAtUtc: '2026-12-02T09:00:00Z',
   updatedAtUtc: null,
 } satisfies GroceryItemResponse
@@ -179,6 +180,7 @@ export const groceryItemBread = {
   name: 'Bröd',
   quantity: null,
   isChecked: true,
+  position: 1,
   createdAtUtc: '2026-12-02T09:05:00Z',
   updatedAtUtc: '2026-12-02T10:00:00Z',
 } satisfies GroceryItemResponse

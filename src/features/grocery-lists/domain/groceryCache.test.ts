@@ -32,6 +32,7 @@ const item = (
   name: id,
   quantity: null,
   isChecked: false,
+  position: 0,
   createdAtUtc,
   updatedAtUtc: null,
   ...overrides,
@@ -173,5 +174,36 @@ describe('item reducers', () => {
     it('returns no groups for no items', () => {
       expect(groupByCategory([])).toEqual([])
     })
+  })
+})
+
+describe('groupByCategory order', () => {
+  it('orders each group by position, then oldest first, whatever order it is given in', () => {
+    const items = [
+      item('d3', '2026-12-01T10:00:03Z', { category: 'Dairy', position: 2 }),
+      item('p2', '2026-12-01T10:00:09Z', { category: 'Produce', position: 1 }),
+      item('d1', '2026-12-01T10:00:01Z', { category: 'Dairy', position: 0 }),
+      item('p1', '2026-12-01T10:00:08Z', { category: 'Produce', position: 0 }),
+      item('d2', '2026-12-01T10:00:02Z', { category: 'Dairy', position: 1 }),
+    ]
+    const groups = groupByCategory(items)
+    expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([
+      ['p1', 'p2'],
+      ['d1', 'd2', 'd3'],
+    ])
+  })
+
+  it('breaks equal positions by createdAtUtc and tolerates gaps', () => {
+    const items = [
+      item('new', '2026-12-03T10:00:00Z', { category: 'Dairy', position: 4 }),
+      item('mid', '2026-12-02T10:00:00Z', { category: 'Dairy', position: 4 }),
+      item('old', '2026-12-01T10:00:00Z', { category: 'Dairy', position: 4 }),
+      item('first', '2026-12-04T10:00:00Z', { category: 'Dairy', position: 1 }),
+      item('x', '2026-12-04T10:00:00Z', { position: 3 }),
+      item('y', '2026-12-01T10:00:00Z', { category: 'Sauces', position: 3 }),
+    ]
+    const [dairy, none] = groupByCategory(items)
+    expect(dairy.items.map((i) => i.id)).toEqual(['first', 'old', 'mid', 'new'])
+    expect(none.items.map((i) => i.id)).toEqual(['y', 'x'])
   })
 })
