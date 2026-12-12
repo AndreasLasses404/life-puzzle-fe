@@ -396,6 +396,125 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
+  describe('Skafferi tile', () => {
+    const tracked = (name: string, overrides = {}) => ({
+      ...pantryPasta,
+      id: `dddddddd-dddd-4ddd-8ddd-${name.padEnd(12, '0').slice(0, 12)}`,
+      name,
+      isExpiringSoon: false,
+      isLowStock: false,
+      ...overrides,
+    })
+
+    it('shows the alert count and tracked items, and links to the pantry', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      mockPantryData([
+        tracked('Mjölk', { isExpiringSoon: true, daysUntilExpiry: 1 }),
+        tracked('Ärtor', { isLowStock: true }),
+        tracked('Ris'),
+        tracked('Mjöl'),
+      ])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Skafferi/ })
+      expect(card).toHaveAttribute('href', paths.pantry(household.id))
+      expect(within(card).getByText('2 varningar')).toBeInTheDocument()
+      expect(within(card).getByText('4 varor')).toBeInTheDocument()
+    })
+
+    it('says 1 varning in the singular', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      mockPantryData([tracked('Ärtor', { isLowStock: true }), tracked('Ris')])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Skafferi/ })
+      expect(within(card).getByText('1 varning')).toBeInTheDocument()
+      expect(within(card).getByText('2 varor')).toBeInTheDocument()
+    })
+
+    it('renders for an empty pantry and when the month is not created', async () => {
+      mockHouseholdData({ months: [] })
+      mockGroceryData([])
+      mockPantryData([])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Skafferi/ })
+      expect(within(card).getByText('0 varningar')).toBeInTheDocument()
+      expect(within(card).getByText('0 varor')).toBeInTheDocument()
+    })
+
+    it('shows an error with a working retry', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      server.use(
+        http.get(`${API_BASE_URL}/api/households/${household.id}/pantry-items`, () =>
+          HttpResponse.json({ status: 500 }, { status: 500 }),
+        ),
+      )
+      renderHome()
+      const title = (await screen.findAllByText('Skafferi'))[0]
+      expect(title.closest('a')).toBeNull()
+      mockPantryData([tracked('Ärtor', { isLowStock: true }), tracked('Ris')])
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Försök igen' }))[0])
+      const card = await screen.findByRole('link', { name: /Skafferi/ })
+      expect(within(card).getByText('1 varning')).toBeInTheDocument()
+      expect(within(card).getByText('2 varor')).toBeInTheDocument()
+    })
+  })
+
+  describe('Hushållets inkomst tile', () => {
+    it('shows the total income, earners and expenses, and links to the month', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      mockPantryData([])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Hushållets inkomst/ })
+      expect(card).toHaveAttribute('href', paths.economyMonth(household.id, '2026-12'))
+      expect(within(card).getByText(formatMoney(77000, 'SEK'), keepSpaces)).toBeInTheDocument()
+      expect(
+        within(card).getByText(
+          `2 inkomsttagare · ${formatMoney(14140, 'SEK')} utgifter`,
+          keepSpaces,
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('does not count a member without income as an earner', async () => {
+      const [erik, anna] = monthDec2026.settlement.members
+      mockHouseholdData({
+        months: [
+          {
+            ...monthDec2026,
+            settlement: {
+              ...monthDec2026.settlement,
+              members: [erik, { ...anna, totalIncome: 0 }],
+            },
+          },
+        ],
+      })
+      mockGroceryData([])
+      mockPantryData([])
+      renderHome()
+      const card = await screen.findByRole('link', { name: /Hushållets inkomst/ })
+      expect(within(card).getByText(formatMoney(42000, 'SEK'), keepSpaces)).toBeInTheDocument()
+      expect(
+        within(card).getByText(
+          `1 inkomsttagare · ${formatMoney(14140, 'SEK')} utgifter`,
+          keepSpaces,
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('is absent when the month is not created', async () => {
+      mockHouseholdData({ months: [] })
+      mockGroceryData([])
+      mockPantryData([])
+      renderHome()
+      await screen.findByRole('link', { name: /December är inte skapad än/ })
+      await screen.findByRole('link', { name: /Skafferi/ })
+      expect(screen.queryByText('Hushållets inkomst')).toBeNull()
+    })
+  })
+
   describe('Behöver åtgärd', () => {
     const attention = (name: string, overrides = {}) => ({
       ...pantryPasta,
@@ -486,7 +605,8 @@ describe('HomePage', () => {
       renderHome()
       expect(await screen.findByText('Behöver åtgärd')).toBeInTheDocument()
       mockPantryData([soon('Mjölk', 1)])
-      await userEvent.click(await screen.findByRole('button', { name: 'Försök igen' }))
+      // The Skafferi tile fails too; its retry refetches the same queries.
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Försök igen' }))[0])
       expect(await screen.findByRole('link', { name: /Behöver åtgärd/ })).toBeInTheDocument()
     })
   })
