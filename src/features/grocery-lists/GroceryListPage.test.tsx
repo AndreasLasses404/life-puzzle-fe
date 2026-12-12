@@ -1071,12 +1071,9 @@ describe('GroceryListPage drag and drop', () => {
       withItems([...dairy(), dnd('Gurka', 'Frukt & grönt', 0), groceryItemBread]),
     )
     await screen.findByRole('heading', { name: 'Mejeri' })
-    expect(screen.getAllByRole('button', { name: /^Flytta / }).map((b) => b.ariaLabel)).toEqual([
-      'Flytta Mjölk',
-      'Flytta Ost',
-      'Flytta Yoghurt',
-      'Flytta Gurka',
-    ])
+    expect(
+      screen.getAllByRole('button', { name: /^Flytta (?!kategorin )/ }).map((b) => b.ariaLabel),
+    ).toEqual(['Flytta Mjölk', 'Flytta Ost', 'Flytta Yoghurt', 'Flytta Gurka'])
     expect(handle('Mjölk')).toHaveStyle({ touchAction: 'none' })
     expect(within(ticked()).queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Flytta Bröd/ })).not.toBeInTheDocument()
@@ -1279,5 +1276,184 @@ describe('GroceryListPage drag and drop', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('categories', () => {
+    const orderUrl = /\/grocery-lists\/[^/]+\/categories\/order$/
+    /** The bodies of the ReorderGroceryCategories requests sent. */
+    const orderRequests = () => {
+      const bodies: unknown[] = []
+      server.events.on('request:start', ({ request }) => {
+        if (request.method === 'PUT' && orderUrl.test(new URL(request.url).pathname))
+          void request
+            .clone()
+            .json()
+            .then((body: unknown) => bodies.push(body))
+      })
+      return bodies
+    }
+    const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    const categoryHandle = (name: string) =>
+      screen.getByRole('button', { name: `Flytta kategorin ${name}` })
+    const threeCategories = () =>
+      withItems(
+        [dnd('Mjölk', 'Mejeri', 0), dnd('Gurka', 'Frukt & grönt', 0), dnd('Tvättmedel', null, 0)],
+        ['Fryst'],
+      )
+
+    it('gives every real category a handle, but not Utan kategori', async () => {
+      renderList(createFakeHouseholdHub(), threeCategories())
+      await screen.findByRole('heading', { name: 'Utan kategori' })
+      expect(
+        screen.getAllByRole('button', { name: /^Flytta kategorin / }).map((b) => b.ariaLabel),
+      ).toEqual([
+        'Flytta kategorin Mejeri',
+        'Flytta kategorin Frukt & grönt',
+        'Flytta kategorin Fryst',
+      ])
+      expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori'])
+      expect(categoryHandle('Mejeri')).toHaveStyle({ touchAction: 'none' })
+    })
+
+    it('keyboard: moves a category up, announces, and sends all ids in the new order', async () => {
+      const { store } = renderList(createFakeHouseholdHub(), threeCategories())
+      const requests = orderRequests()
+      await screen.findByRole('heading', { name: 'Fryst' })
+      categoryHandle('Fryst').focus()
+      await userEvent.keyboard(' ')
+      expect(announcement()).toContain('Kategorin Fryst vald, plats 3 av 3')
+      // The add forms and the hint step aside during a category drag too.
+      expect(screen.queryByRole('textbox', { name: /^Lägg till vara i / })).not.toBeInTheDocument()
+      await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+      expect(announcement()).toBe('Fryst, plats 1 av 3')
+      // The top stops, and nothing moves until the drop.
+      await userEvent.keyboard('{ArrowUp}')
+      expect(announcement()).toBe('Fryst, plats 1 av 3')
+      expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori'])
+      await userEvent.keyboard('{ArrowDown}')
+      expect(announcement()).toBe('Fryst, plats 2 av 3')
+      await userEvent.keyboard('{Enter}')
+      expect(announcement()).toBe('Kategorin Fryst flyttad, plats 2 av 3')
+      expect(headings()).toEqual(['Mejeri', 'Fryst', 'Frukt & grönt', 'Utan kategori'])
+      await waitFor(() => expect(categoryHandle('Fryst')).toHaveFocus())
+      expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
+      await waitFor(() =>
+        expect(requests).toEqual([
+          { categoryIds: [categoryId('Mejeri'), categoryId('Fryst'), categoryId('Frukt & grönt')] },
+        ]),
+      )
+      await waitFor(() =>
+        expect(store[1].categories.map((c) => `${c.name}:${c.position}`)).toEqual([
+          'Mejeri:0',
+          'Fryst:1',
+          'Frukt & grönt:2',
+        ]),
+      )
+      expect(headings()).toEqual(['Mejeri', 'Fryst', 'Frukt & grönt', 'Utan kategori'])
+    })
+
+    it('keyboard: moves a category down to the end, before Utan kategori', async () => {
+      renderList(createFakeHouseholdHub(), threeCategories())
+      const requests = orderRequests()
+      await screen.findByRole('heading', { name: 'Fryst' })
+      categoryHandle('Mejeri').focus()
+      await userEvent.keyboard('{Enter}{ArrowDown}{ArrowDown}{ArrowDown}')
+      expect(announcement()).toBe('Mejeri, plats 3 av 3')
+      await userEvent.keyboard('{Enter}')
+      expect(headings()).toEqual(['Frukt & grönt', 'Fryst', 'Mejeri', 'Utan kategori'])
+      await waitFor(() =>
+        expect(requests).toEqual([
+          { categoryIds: [categoryId('Frukt & grönt'), categoryId('Fryst'), categoryId('Mejeri')] },
+        ]),
+      )
+    })
+
+    it('keyboard: dropping a category in its own place sends nothing', async () => {
+      renderList(createFakeHouseholdHub(), threeCategories())
+      const requests = orderRequests()
+      await screen.findByRole('heading', { name: 'Fryst' })
+      categoryHandle('Frukt & grönt').focus()
+      await userEvent.keyboard(' {ArrowUp}{ArrowDown}{Enter}')
+      expect(announcement()).toBe('Kategorin Frukt & grönt ligger kvar, plats 2 av 3')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(requests).toEqual([])
+      expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori'])
+    })
+
+    it('keyboard: Escape cancels and focus goes back to the handle', async () => {
+      renderList(createFakeHouseholdHub(), threeCategories())
+      const requests = orderRequests()
+      await screen.findByRole('heading', { name: 'Fryst' })
+      categoryHandle('Fryst').focus()
+      await userEvent.keyboard(' {ArrowUp}')
+      await userEvent.keyboard('{Escape}')
+      expect(announcement()).toBe('Flytten avbröts, kategorin Fryst ligger kvar, plats 3 av 3')
+      expect(categoryHandle('Fryst')).toHaveFocus()
+      expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(requests).toEqual([])
+      expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori'])
+    })
+
+    it('keyboard: losing focus cancels the drag', async () => {
+      renderList(createFakeHouseholdHub(), threeCategories())
+      const requests = orderRequests()
+      await screen.findByRole('heading', { name: 'Fryst' })
+      categoryHandle('Fryst').focus()
+      await userEvent.keyboard(' {ArrowUp}')
+      await userEvent.tab()
+      expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(requests).toEqual([])
+      expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori'])
+    })
+
+    it('does not tick or open an item right after a category drop', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T10:00:00Z') })
+      try {
+        renderList(createFakeHouseholdHub(), threeCategories())
+        await screen.findByRole('heading', { name: 'Fryst' })
+        categoryHandle('Mejeri').focus()
+        await userEvent.keyboard(' {ArrowDown}{Enter}')
+        vi.setSystemTime(new Date('2026-12-05T10:00:00.200Z'))
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Mjölk' }))
+        expect(screen.getByRole('checkbox', { name: 'Mjölk' })).not.toBeChecked()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('a failed reorder shows a toast and puts the server order back', async () => {
+      renderList(createFakeHouseholdHub(), threeCategories())
+      server.use(
+        http.put(orderUrl, async () => {
+          await delay(100)
+          return HttpResponse.json({ status: 500 }, { status: 500 })
+        }),
+      )
+      await screen.findByRole('heading', { name: 'Fryst' })
+      categoryHandle('Fryst').focus()
+      await userEvent.keyboard(' {ArrowUp}{Enter}')
+      // The new order shows first ...
+      await waitFor(() =>
+        expect(headings()).toEqual(['Mejeri', 'Fryst', 'Frukt & grönt', 'Utan kategori']),
+      )
+      // ... then the failure shows the toast and the list is fetched again.
+      expect(await screen.findByText('Kunde inte flytta kategorin.')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori']),
+      )
+    })
+
+    it('shows no category handles on a done list', async () => {
+      renderList(createFakeHouseholdHub(), {
+        ...threeCategories(),
+        status: 'Done',
+        completedAtUtc: '2026-12-05T12:00:00Z',
+        completedByMemberId: ids.anna,
+      })
+      await screen.findByRole('heading', { name: 'Fryst' })
+      expect(screen.queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
+    })
   })
 })

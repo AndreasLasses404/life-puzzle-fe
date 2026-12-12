@@ -141,6 +141,22 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       categoryNamed(list, trimmed)
       return HttpResponse.json(list.categories.at(-1), { status: 201 })
     }),
+    http.put(`${base}/:listId/categories/order`, async ({ params, request }) => {
+      const list = find(params.listId)
+      if (!list) return notFound('GroceryList.NotFound')
+      const { categoryIds } = (await request.json()) as { categoryIds: string[] }
+      // Like the backend: exactly the list's current categories, each once.
+      const same =
+        categoryIds.length === list.categories.length &&
+        new Set(categoryIds).size === categoryIds.length &&
+        list.categories.every((c) => categoryIds.includes(c.id))
+      if (!same) return HttpResponse.json({ status: 400 }, { status: 400 })
+      list.categories = categoryIds.map((id, position) => ({
+        ...list.categories.find((c) => c.id === id)!,
+        position,
+      }))
+      return HttpResponse.json(list.categories)
+    }),
     http.delete(`${base}/:listId/categories/:categoryId`, ({ params }) => {
       const list = find(params.listId)
       const category = list?.categories.find((c) => c.id === params.categoryId)

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -20,11 +20,16 @@ import {
 } from './api/useGroceryItemMutations'
 import { useMembers } from '@/features/members/api/useMembers'
 import { useSetGroceryListShopper } from './api/useGroceryListMutations'
-import { useAddGroceryCategory, useRemoveGroceryCategory } from './api/useGroceryCategoryMutations'
+import {
+  useAddGroceryCategory,
+  useRemoveGroceryCategory,
+  useReorderGroceryCategories,
+} from './api/useGroceryCategoryMutations'
 import { useGroceryList } from './api/useGroceryLists'
 import { AddCategoryForm } from './components/AddCategoryForm'
 import { CategoryAddItemForm } from './components/CategoryAddItemForm'
 import { DragGhost } from './components/DragGhost'
+import { DropGap } from './components/DropGap'
 import { GroceryItemRow } from './components/GroceryItemRow'
 import { GroceryItemSheet } from './components/GroceryItemSheet'
 import { GroceryListMenu } from './components/GroceryListMenu'
@@ -36,6 +41,8 @@ import { groupByCategory, itemsInCategory, partitionItems, removeList } from './
 import { categoryNames, categoryStatus } from './domain/groceryCategory'
 import { groupKey } from './domain/groceryDrag'
 import { completedByText, isDone, listDate, shopperText } from './domain/groceryOverview'
+import { useDragLock } from './dragSupport'
+import { useCategoryDrag } from './useCategoryDrag'
 import { useItemDrag } from './useItemDrag'
 import { useHouseholdRealtimeStatus } from '@/features/households/realtime/HouseholdRealtimeStatusContext'
 
@@ -67,6 +74,7 @@ function GroceryListView({
   const setShopper = useSetGroceryListShopper(householdId, listId)
   const addCategory = useAddGroceryCategory(householdId, listId)
   const removeCategory = useRemoveGroceryCategory(householdId, listId)
+  const reorderCategories = useReorderGroceryCategories(householdId, listId)
   const { data: members } = useMembers(householdId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useHouseholdRealtimeStatus()
@@ -79,7 +87,24 @@ function GroceryListView({
   const categories = categoryNames(categoryList)
   const { toBuy, checked } = partitionItems(items)
   const groups = groupByCategory(toBuy, categoryList)
-  const dnd = useItemDrag({ items, groups, onMove: (request) => move.mutate(request) })
+  const lock = useDragLock()
+  const [announcement, setAnnouncement] = useState('')
+  const dnd = useItemDrag({
+    items,
+    groups,
+    onMove: (request) => move.mutate(request),
+    lock,
+    announce: setAnnouncement,
+  })
+  const orderedCategories = [...categoryList].sort((a, b) => a.position - b.position)
+  const catDnd = useCategoryDrag({
+    categories: orderedCategories,
+    onReorder: (categoryIds) => reorderCategories.mutate(categoryIds),
+    lock,
+    announce: setAnnouncement,
+  })
+  const dragging = dnd.dragging || catDnd.dragging
+  const justDropped = () => dnd.justDropped() || catDnd.justDropped()
 
   useEffect(() => {
     if (!deleted) return
@@ -102,7 +127,7 @@ function GroceryListView({
     )
 
   const toggle = (item: GroceryItemResponse, isChecked: boolean) => {
-    if (dnd.justDropped()) return
+    if (justDropped()) return
     update.mutate({
       itemId: item.id,
       name: item.name,
@@ -114,7 +139,7 @@ function GroceryListView({
     })
   }
   const open = (item: GroceryItemResponse) => {
-    if (!dnd.justDropped()) setOpenItemId(item.id)
+    if (!justDropped()) setOpenItemId(item.id)
   }
   const done = isDone(list)
   const renderRow = (item: GroceryItemResponse) => (
@@ -169,7 +194,7 @@ function GroceryListView({
       ) : null}
       {!done && (
         // Hidden, not unmounted, during a drag so a half-typed name survives it.
-        <div hidden={dnd.dragging} className="flex flex-col gap-3">
+        <div hidden={dragging} className="flex flex-col gap-3">
           <AddCategoryForm existing={categories} onAdd={(name) => addCategory.mutate(name)} />
         </div>
       )}
@@ -179,69 +204,123 @@ function GroceryListView({
           till varor i den.
         </p>
       )}
-      {!done && categories.length > 0 && !dnd.dragging && (
+      {!done && categories.length > 0 && !dragging && (
         <p className="px-1 text-sm text-muted-foreground">
           Lägg till varor inom en kategori · dra ⠿ för att flytta en vara
         </p>
       )}
-      {groups.map((group, index) => {
-        const key = groupKey(group)
-        // By index: a category name may hold spaces, which aria-labelledby would split.
-        const headingId = `${toBuyHeadingId}-${index}`
-        const name = group.category
-        const all = name === null ? [] : itemsInCategory(items, name)
-        const category = name === null ? undefined : categoryList.find((c) => c.name === name)
-        return (
-          <section
-            key={`category:${key}`}
-            data-catzone={key}
-            className={cn(
-              'flex flex-col gap-1 rounded-[24px] transition-colors',
-              dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
-            )}
-          >
-            <div className="flex items-center gap-2 px-1">
-              <h2 id={headingId} className="text-sm font-medium text-muted-foreground">
-                {group.label}
-              </h2>
-              {name !== null && (
-                <span className="text-xs text-muted-foreground">{categoryStatus(all)}</span>
+      {/* The negative margin takes back the spacing below the last group. */}
+      <div className="-mb-4 flex flex-col">
+        {groups.map((group, index) => {
+          const key = groupKey(group)
+          // By index: a category name may hold spaces, which aria-labelledby would split.
+          const headingId = `${toBuyHeadingId}-${index}`
+          const name = group.category
+          const all = name === null ? [] : itemsInCategory(items, name)
+          const category = name === null ? undefined : categoryList.find((c) => c.name === name)
+          const catDrag = category && !done ? catDnd.sectionDrag(category) : undefined
+          const itemEnd = dnd.endGap(key)
+          const showCard = group.items.length > 0 || dnd.dragging
+          return (
+            <Fragment key={`category:${key}`}>
+              {name === null && catDnd.endGap && (
+                <DropGap kind="category" open label={catDnd.placeholderName} />
               )}
-              {!done && category && all.length === 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="ml-auto size-7"
-                  aria-label={`Ta bort den tomma kategorin ${category.name}`}
-                  onClick={() => removeCategory.mutate(category.id)}
-                >
-                  <X aria-hidden className="size-4" />
-                </Button>
-              )}
-            </div>
-            {group.items.length > 0 && (
-              <ul
-                aria-labelledby={headingId}
-                className="divide-y divide-secondary rounded-[20px] bg-card px-3"
+              {/* A category collapses out of its place while it is dragged (the height of the
+                  grid track animates to 0); the gap above the category it lands before opens. */}
+              <div
+                className={cn(
+                  'grid grid-rows-[1fr] transition-[grid-template-rows] duration-[180ms] ease-out motion-reduce:transition-none',
+                  catDrag?.dragged && 'grid-rows-[0fr]',
+                  catDrag?.landed && 'animate-in fade-in-60 zoom-in-98 motion-reduce:animate-none',
+                )}
               >
-                {group.items.map(renderRow)}
-              </ul>
-            )}
-            {dnd.dropZoneGroup === key && <DropHere />}
-            {!done && name !== null && (
-              // Hidden, not unmounted, during a drag so a half-typed name survives it.
-              <CategoryAddItemForm
-                householdId={householdId}
-                listId={listId}
-                category={name}
-                existingNames={all.map((i) => i.name)}
-                hidden={dnd.dragging}
-              />
-            )}
-          </section>
-        )
-      })}
+                <div className={cn('min-h-0', catDrag?.dragged && 'overflow-hidden')}>
+                  {catDrag?.active && (
+                    <DropGap
+                      kind="category"
+                      open={catDrag.gapBefore}
+                      label={catDnd.placeholderName}
+                    />
+                  )}
+                  <div className="pb-4">
+                    <section
+                      data-catzone={key}
+                      data-cat-section={category && !done ? category.id : undefined}
+                      className={cn(
+                        'flex flex-col gap-1 rounded-[24px] transition-colors',
+                        dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
+                      )}
+                    >
+                      <div className="flex items-center gap-2 px-1">
+                        <h2 id={headingId} className="text-sm font-medium text-muted-foreground">
+                          {group.label}
+                        </h2>
+                        {name !== null && (
+                          <span className="text-xs text-muted-foreground">
+                            {categoryStatus(all)}
+                          </span>
+                        )}
+                        {!done && category && (
+                          <div className="ml-auto flex items-center gap-1">
+                            {all.length === 0 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-7"
+                                aria-label={`Ta bort den tomma kategorin ${category.name}`}
+                                onClick={() => removeCategory.mutate(category.id)}
+                              >
+                                <X aria-hidden className="size-4" />
+                              </Button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label={`Flytta kategorin ${category.name}`}
+                              data-cat-handle={category.id}
+                              {...catDnd.handleProps(category)}
+                              className="flex size-9 flex-none cursor-grab touch-none select-none items-center justify-center rounded-lg text-xl leading-none text-muted-foreground [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-ring"
+                              style={{ touchAction: 'none' }}
+                            >
+                              <span aria-hidden="true">⠿</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      {showCard && (
+                        <div className="rounded-[20px] bg-card px-3">
+                          {group.items.length > 0 && (
+                            <ul aria-labelledby={headingId} className="divide-y divide-secondary">
+                              {group.items.map(renderRow)}
+                            </ul>
+                          )}
+                          {dnd.dragging && (
+                            <DropGap kind="item" open={itemEnd} label={dnd.placeholderName} />
+                          )}
+                        </div>
+                      )}
+                      {!done && name !== null && (
+                        // Hidden, not unmounted, during a drag so a half-typed name survives it.
+                        <CategoryAddItemForm
+                          householdId={householdId}
+                          listId={listId}
+                          category={name}
+                          existingNames={all.map((i) => i.name)}
+                          hidden={dragging}
+                        />
+                      )}
+                    </section>
+                  </div>
+                </div>
+              </div>
+            </Fragment>
+          )
+        })}
+        {groups.every((g) => g.category !== null) && catDnd.endGap && (
+          <DropGap kind="category" open label={catDnd.placeholderName} />
+        )}
+      </div>
       {checked.length > 0 && (
         <section aria-labelledby={checkedHeadingId} className="flex flex-col gap-1">
           <div className="flex items-center justify-between px-1">
@@ -276,10 +355,13 @@ function GroceryListView({
         </section>
       )}
       <div aria-live="assertive" aria-atomic="true" className="sr-only">
-        {dnd.announcement}
+        {announcement}
       </div>
       {dnd.ghost && (
         <DragGhost name={dnd.ghost.name} category={dnd.ghost.label} origin={dnd.ghost.origin} />
+      )}
+      {catDnd.ghost && (
+        <DragGhost name={catDnd.ghost.name} category={null} origin={catDnd.ghost.origin} />
       )}
       {!done && (
         <>
@@ -293,18 +375,6 @@ function GroceryListView({
           <CompleteListButton householdId={householdId} list={list} />
         </>
       )}
-    </div>
-  )
-}
-
-/** Shown at the end of the category the pointer is over, but not over a row. */
-function DropHere() {
-  return (
-    <div
-      aria-hidden="true"
-      className="mx-2 mb-2 flex h-[38px] items-center justify-center rounded-[10px] border-2 border-dashed border-primary text-xs font-bold text-primary"
-    >
-      Släpp här
     </div>
   )
 }

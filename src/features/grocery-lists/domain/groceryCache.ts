@@ -132,6 +132,21 @@ export function replaceCategories(
   return same ? detail : { ...detail, categories: byPosition([...categories]) }
 }
 
+/**
+ * The list's categories in the order of `ids`, renumbered 0..n-1. Ids the list does not have are
+ * skipped and categories left out keep their relative order at the end.
+ */
+export function applyCategoryOrder(detail: Detail, listId: string, ids: readonly string[]): Detail {
+  if (!detail || detail.id !== listId) return detail
+  const named = ids.flatMap((id) => detail.categories.find((c) => c.id === id) ?? [])
+  const rest = detail.categories.filter((c) => !ids.includes(c.id))
+  return replaceCategories(
+    detail,
+    listId,
+    [...named, ...rest].map((c, position) => ({ ...c, position })),
+  )
+}
+
 export interface CategoryGroup<T> {
   /** The list category's stored name; null for the last group (no category, or an unknown one). */
   category: string | null

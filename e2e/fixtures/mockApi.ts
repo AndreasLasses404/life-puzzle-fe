@@ -178,6 +178,30 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
     }
   }
   if (!list) return notFound()
+  if (items === 'categories' && !itemId && method === 'POST') {
+    const { name } = request.postDataJSON() as { name: string }
+    const created = {
+      id: crypto.randomUUID(),
+      groceryListId: list.id,
+      name: name.trim(),
+      position: list.categories.length,
+    }
+    list.categories.push(created)
+    return json(route, created, 201)
+  }
+  if (items === 'categories' && itemId === 'order' && method === 'PUT') {
+    // Like the backend: exactly the list's categories, renumbered in the given order.
+    const { categoryIds } = request.postDataJSON() as { categoryIds: string[] }
+    const same =
+      categoryIds.length === list.categories.length &&
+      list.categories.every((c) => categoryIds.includes(c.id))
+    if (!same) return json(route, { status: 400 }, 400)
+    list.categories = categoryIds.map((id, position) => ({
+      ...list.categories.find((c) => c.id === id)!,
+      position,
+    }))
+    return json(route, list.categories)
+  }
   if (!items) {
     if (method === 'GET') return json(route, { ...list, items: [...list.items].sort(byPosition) })
     if (method === 'PUT') {
