@@ -23,7 +23,7 @@ import { useSetGroceryListShopper } from './api/useGroceryListMutations'
 import { useAddGroceryCategory, useRemoveGroceryCategory } from './api/useGroceryCategoryMutations'
 import { useGroceryList } from './api/useGroceryLists'
 import { AddCategoryForm } from './components/AddCategoryForm'
-import { AddItemForm } from './components/AddItemForm'
+import { CategoryAddItemForm } from './components/CategoryAddItemForm'
 import { DragGhost } from './components/DragGhost'
 import { GroceryItemRow } from './components/GroceryItemRow'
 import { GroceryItemSheet } from './components/GroceryItemSheet'
@@ -170,7 +170,6 @@ function GroceryListView({
       {!done && (
         // Hidden, not unmounted, during a drag so a half-typed name survives it.
         <div hidden={dnd.dragging} className="flex flex-col gap-3">
-          <AddItemForm householdId={householdId} listId={listId} categories={categories} />
           <AddCategoryForm existing={categories} onAdd={(name) => addCategory.mutate(name)} />
         </div>
       )}
@@ -178,6 +177,11 @@ function GroceryListView({
         <p className="px-1 text-sm text-muted-foreground">
           Börja med att lägga till en kategori ovan, till exempel Frukt &amp; grönt, och lägg sedan
           till varor i den.
+        </p>
+      )}
+      {!done && categories.length > 0 && !dnd.dragging && (
+        <p className="px-1 text-sm text-muted-foreground">
+          Lägg till varor inom en kategori · dra ⠿ för att flytta en vara
         </p>
       )}
       {groups.map((group, index) => {
@@ -225,6 +229,16 @@ function GroceryListView({
               </ul>
             )}
             {dnd.dropZoneGroup === key && <DropHere />}
+            {!done && name !== null && (
+              // Hidden, not unmounted, during a drag so a half-typed name survives it.
+              <CategoryAddItemForm
+                householdId={householdId}
+                listId={listId}
+                category={name}
+                existingNames={all.map((i) => i.name)}
+                hidden={dnd.dragging}
+              />
+            )}
           </section>
         )
       })}

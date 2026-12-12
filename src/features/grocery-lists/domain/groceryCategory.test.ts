@@ -5,6 +5,7 @@ import {
   categoryOption,
   categoryStatus,
   checkNewCategory,
+  checkNewItem,
   optionCategory,
 } from './groceryCategory'
 
@@ -35,6 +36,26 @@ describe('groceryCategory', () => {
     it('rejects a name already on the list, ignoring case and surrounding spaces', () => {
       expect(checkNewCategory(['Mejeri'], 'mejeri')).toEqual({ kind: 'duplicate' })
       expect(checkNewCategory(['Öl & vin'], ' ÖL & VIN ')).toEqual({ kind: 'duplicate' })
+    })
+  })
+
+  describe('checkNewItem', () => {
+    it('trims the name to add', () => {
+      expect(checkNewItem(['Ost'], '  Mjölk ')).toEqual({ kind: 'ok', name: 'Mjölk' })
+    })
+
+    it('rejects a blank name', () => {
+      expect(checkNewItem([], '   ')).toEqual({ kind: 'blank' })
+    })
+
+    it('rejects a name already there, ignoring case and surrounding whitespace', () => {
+      expect(checkNewItem(['Mjölk'], ' mjölk ')).toEqual({ kind: 'duplicate' })
+      expect(checkNewItem([' Mjölk '], 'MJÖLK')).toEqual({ kind: 'duplicate' })
+    })
+
+    it('rejects a name over 200 characters but accepts exactly 200', () => {
+      expect(checkNewItem([], 'a'.repeat(201))).toEqual({ kind: 'too-long' })
+      expect(checkNewItem([], 'a'.repeat(200))).toEqual({ kind: 'ok', name: 'a'.repeat(200) })
     })
   })
 
