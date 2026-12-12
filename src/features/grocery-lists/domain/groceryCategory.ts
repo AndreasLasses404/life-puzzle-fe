@@ -1,40 +1,52 @@
+import type { GroceryCategoryResponse, GroceryItemResponse } from '@/shared/api/types'
+
 /**
- * Aisle categories of a grocery item, in store order. The backend enum GroceryCategory has no
- * OpenAPI enum, so this is the one hand-written copy; the API takes and returns the string names.
+ * A list's categories are free text made by its users (GroceryCategoryResponse). Items name their
+ * category by its stored name; the backend tells category names apart ignoring case.
  */
-export const GROCERY_CATEGORIES = [
-  { value: 'Produce', label: 'Frukt & grönt' },
-  { value: 'Bakery', label: 'Bröd' },
-  { value: 'MeatAndFish', label: 'Kött & fisk' },
-  { value: 'Dairy', label: 'Mejeri' },
-  { value: 'Frozen', label: 'Fryst' },
-  { value: 'DryGoods', label: 'Skafferi' },
-  { value: 'Snacks', label: 'Godis & snacks' },
-  { value: 'Drinks', label: 'Dryck' },
-  { value: 'Household', label: 'Hushåll' },
-  { value: 'Other', label: 'Övrigt' },
-] as const
-
-export type GroceryCategory = (typeof GROCERY_CATEGORIES)[number]['value']
-
-export const GROCERY_CATEGORY_VALUES = GROCERY_CATEGORIES.map((c) => c.value) as [
-  GroceryCategory,
-  ...GroceryCategory[],
-]
-
-/** Form value of the "no category" option (a select item cannot have an empty value). */
-export const NO_CATEGORY = 'none'
 export const NO_CATEGORY_LABEL = 'Ingen kategori'
-/** Heading of the last group: items without a category, or with one this app does not know. */
+/** Heading of the last group: items without a category, or with one the list does not have. */
 export const UNCATEGORIZED_LABEL = 'Utan kategori'
 
-export function categoryLabel(category: GroceryCategory): string {
-  return GROCERY_CATEGORIES.find((c) => c.value === category)?.label ?? category
+/** Same category name ignoring case, like the backend. */
+export const sameCategoryName = (a: string, b: string): boolean =>
+  a.toUpperCase() === b.toUpperCase()
+
+/** The list's category names in their stored order. */
+export function categoryNames(
+  categories: readonly Pick<GroceryCategoryResponse, 'name' | 'position'>[],
+): string[] {
+  return [...categories].sort((a, b) => a.position - b.position).map((c) => c.name)
 }
 
-/** Matches a value read from the API to a known category, ignoring case; null if none/unknown. */
-export function parseGroceryCategory(raw: string | null | undefined): GroceryCategory | null {
-  if (!raw) return null
-  const wanted = raw.toLowerCase()
-  return GROCERY_CATEGORIES.find((c) => c.value.toLowerCase() === wanted)?.value ?? null
+export type NewCategory = { kind: 'blank' } | { kind: 'duplicate' } | { kind: 'ok'; name: string }
+
+/** A typed category name: blank, already on the list (ignoring case), or the trimmed name to add. */
+export function checkNewCategory(existing: readonly string[], typed: string): NewCategory {
+  const name = typed.trim()
+  if (!name) return { kind: 'blank' }
+  if (existing.some((n) => sameCategoryName(n, name))) return { kind: 'duplicate' }
+  return { kind: 'ok', name }
+}
+
+/** "Tom" with no items, "N kvar" while N are unticked, "Allt klart" when all are ticked. */
+export function categoryStatus(items: readonly Pick<GroceryItemResponse, 'isChecked'>[]): string {
+  if (items.length === 0) return 'Tom'
+  const left = items.filter((i) => !i.isChecked).length
+  return left > 0 ? `${left} kvar` : 'Allt klart'
+}
+
+/**
+ * Select option values. A select item cannot have an empty value and a category may be named
+ * anything ("none" included), so category values carry a prefix the "no category" value lacks.
+ */
+export const NO_CATEGORY_OPTION = 'no-category'
+const CATEGORY_PREFIX = 'category:'
+export const categoryOption = (name: string): string => `${CATEGORY_PREFIX}${name}`
+
+/** The category an option value stands for: a name, null for none, undefined for no choice. */
+export function optionCategory(value: string | undefined): string | null | undefined {
+  if (value === NO_CATEGORY_OPTION) return null
+  if (value?.startsWith(CATEGORY_PREFIX)) return value.slice(CATEGORY_PREFIX.length)
+  return undefined
 }

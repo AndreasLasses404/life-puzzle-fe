@@ -19,8 +19,12 @@ export interface MoveRequest {
   position: number
 }
 
+/** The key of the "Utan kategori" group. Category names are never blank, so no category has it. */
+export const UNCATEGORIZED_KEY = ''
+
 /** Identifies a shown group; also the value of its `data-catzone` attribute. */
-export const groupKey = (group: Pick<ShownGroup, 'category'>): string => group.category ?? 'none'
+export const groupKey = (group: Pick<ShownGroup, 'category'>): string =>
+  group.category ?? UNCATEGORIZED_KEY
 
 const findGroup = (groups: readonly ShownGroup[], key: string) =>
   groups.find((g) => groupKey(g) === key)
@@ -101,16 +105,14 @@ export function stepTarget(
   return next ? { group: groupKey(next), slot: 0 } : null
 }
 
-/** "plats 2 av 4": where the item lands in its target group, counted with the item itself. */
+/** "plats 2 av 4 i Mejeri": where the item lands in its target group, counted with the item itself. */
 export function describeTarget(
   groups: readonly ShownGroup[],
   itemId: string,
   target: DropTarget,
-  { withCategory }: { withCategory: boolean },
 ): string {
   const group = findGroup(groups, target.group)
   if (!group) return ''
   const total = othersIn(group, itemId).length + 1
-  const place = `plats ${Math.min(target.slot, total - 1) + 1} av ${total}`
-  return withCategory ? `${place} i ${group.label}` : place
+  return `plats ${Math.min(target.slot, total - 1) + 1} av ${total} i ${group.label}`
 }

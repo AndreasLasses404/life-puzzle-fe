@@ -1,4 +1,5 @@
 import type {
+  GroceryCategoryResponse,
   GroceryItemResponse,
   GroceryItemsReorderedEvent,
   GroceryListResponse,
@@ -17,6 +18,18 @@ export interface GroceryItemDeletedEvent {
   groceryItemId: string
 }
 
+export interface GroceryCategoryDeletedEvent {
+  householdId: string
+  groceryListId: string
+  id: string
+}
+
+export interface GroceryCategoriesReorderedEvent {
+  householdId: string
+  groceryListId: string
+  categories: GroceryCategoryResponse[]
+}
+
 export interface PantryItemDeletedEvent {
   householdId: string
   pantryItemId: string
@@ -31,6 +44,9 @@ export interface HouseholdHubEvents {
   GroceryItemUpdated: GroceryItemResponse
   GroceryItemDeleted: GroceryItemDeletedEvent
   GroceryItemsReordered: GroceryItemsReorderedEvent
+  GroceryCategoryCreated: GroceryCategoryResponse
+  GroceryCategoryDeleted: GroceryCategoryDeletedEvent
+  GroceryCategoriesReordered: GroceryCategoriesReorderedEvent
   PantryItemCreated: PantryItemResponse
   PantryItemUpdated: PantryItemResponse
   PantryItemDeleted: PantryItemDeletedEvent

@@ -14,6 +14,7 @@ const byPosition = (a: GroceryItemResponse, b: GroceryItemResponse) =>
   a.position - b.position || a.createdAtUtc.localeCompare(b.createdAtUtc)
 const groupOf = (list: GroceryListDetailResponse, category: string | null) =>
   list.items.filter((i) => (i.category ?? null) === category).sort(byPosition)
+let categorySequence = 0
 /**
  * Like the backend: an item's category name links to the list's category of that name (ignoring case)
  * or adds one at the end. Returns the stored name, null for none.
@@ -24,7 +25,7 @@ function categoryNamed(list: GroceryListDetailResponse, name: string | null | un
   const existing = list.categories.find((c) => c.name.toUpperCase() === trimmed.toUpperCase())
   if (existing) return existing.name
   list.categories.push({
-    id: `cccccccc-cccc-4ccc-8ccc-${String(list.categories.length + 1).padStart(12, '0')}`,
+    id: `cccccccc-cccc-4ccc-8ccc-${String(++categorySequence).padStart(12, '0')}`,
     groceryListId: list.id,
     name: trimmed,
     position: list.categories.length,
@@ -124,6 +125,34 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       const index = lists.findIndex((l) => l.id === params.listId)
       if (index === -1) return notFound('GroceryList.NotFound')
       lists.splice(index, 1)
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.post(`${base}/:listId/categories`, async ({ params, request }) => {
+      const list = find(params.listId)
+      if (!list) return notFound('GroceryList.NotFound')
+      const { name } = (await request.json()) as { name: string }
+      const trimmed = name.trim()
+      if (!trimmed) return HttpResponse.json({ status: 400 }, { status: 400 })
+      if (list.categories.some((c) => c.name.toUpperCase() === trimmed.toUpperCase()))
+        return HttpResponse.json(
+          { status: 409, errorCode: 'GroceryCategory.Conflict' },
+          { status: 409 },
+        )
+      categoryNamed(list, trimmed)
+      return HttpResponse.json(list.categories.at(-1), { status: 201 })
+    }),
+    http.delete(`${base}/:listId/categories/:categoryId`, ({ params }) => {
+      const list = find(params.listId)
+      const category = list?.categories.find((c) => c.id === params.categoryId)
+      if (!list || !category) return notFound('GroceryCategory.NotFound')
+      if (list.items.some((i) => i.category === category.name))
+        return HttpResponse.json(
+          { status: 409, errorCode: 'GroceryCategory.NotEmpty' },
+          { status: 409 },
+        )
+      list.categories = list.categories
+        .filter((c) => c.id !== category.id)
+        .map((c, position) => ({ ...c, position }))
       return new HttpResponse(null, { status: 204 })
     }),
     http.post(`${base}/:listId/items`, async ({ params, request }) => {

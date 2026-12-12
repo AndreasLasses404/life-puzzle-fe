@@ -17,7 +17,16 @@ import {
 const field = 'h-12 rounded-[14px] bg-card text-[15px]'
 
 /** Always-visible add row; stays focused on "Vara" so several items can be typed in a row. */
-export function AddItemForm({ householdId, listId }: { householdId: string; listId: string }) {
+export function AddItemForm({
+  householdId,
+  listId,
+  categories,
+}: {
+  householdId: string
+  listId: string
+  /** The list's category names in their order. */
+  categories: readonly string[]
+}) {
   const add = useAddGroceryItem(householdId, listId)
   const [error, setError] = useState<unknown>(null)
   const {
@@ -102,6 +111,7 @@ export function AddItemForm({ householdId, listId }: { householdId: string; list
           render={({ field }) => (
             <CategorySelect
               id="grocery-item-category"
+              categories={categories}
               size="sm"
               className="rounded-[10px] bg-card"
               placeholder="Kategori"

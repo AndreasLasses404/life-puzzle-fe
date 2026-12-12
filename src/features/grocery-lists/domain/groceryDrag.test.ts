@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GroceryItemResponse } from '@/shared/api/types'
 import { groupByCategory } from './groceryCache'
 import {
+  UNCATEGORIZED_KEY,
   describeTarget,
   originalTarget,
   planDrop,
@@ -29,8 +30,17 @@ const item = (
   ...overrides,
 })
 
-const shown = (items: GroceryItemResponse[]): ShownGroup[] =>
-  groupByCategory(items.filter((i) => !i.isChecked))
+/**
+ * Groups as shown for a list whose categories are the names the items use (in order of first use)
+ * plus `extra`. 'Sauces' stands for a category the list does not have.
+ */
+const shown = (items: GroceryItemResponse[], extra: string[] = []): ShownGroup[] =>
+  groupByCategory(
+    items.filter((i) => !i.isChecked),
+    [...new Set([...items.flatMap((i) => (i.category ? [i.category] : [])), ...extra])]
+      .filter((name) => name !== 'Sauces')
+      .map((name, position) => ({ name, position })),
+  )
 
 describe('planDrop', () => {
   const items = [
@@ -69,7 +79,7 @@ describe('planDrop', () => {
       category: 'Dairy',
       position: 4,
     })
-    expect(planDrop(items, groups, 'd1', { group: 'none', slot: 0 })).toEqual({
+    expect(planDrop(items, groups, 'd1', { group: UNCATEGORIZED_KEY, slot: 0 })).toEqual({
       itemId: 'd1',
       category: null,
       position: 0,
@@ -77,7 +87,7 @@ describe('planDrop', () => {
   })
 
   it('keeps an unknown category inside the shown Utan kategori group', () => {
-    expect(planDrop(items, groups, 'u1', { group: 'none', slot: 2 })).toEqual({
+    expect(planDrop(items, groups, 'u1', { group: UNCATEGORIZED_KEY, slot: 2 })).toEqual({
       itemId: 'u1',
       category: 'Sauces',
       position: 1,
@@ -85,7 +95,7 @@ describe('planDrop', () => {
   })
 
   it('sends null when an unknown-category item moves to Utan kategori from another group', () => {
-    expect(planDrop(items, groups, 'd1', { group: 'none', slot: 3 })).toMatchObject({
+    expect(planDrop(items, groups, 'd1', { group: UNCATEGORIZED_KEY, slot: 3 })).toMatchObject({
       category: null,
       position: 1,
     })
@@ -100,7 +110,47 @@ describe('planDrop', () => {
 
   it('returns null for an unknown item or a group that is not shown', () => {
     expect(planDrop(items, groups, 'nope', { group: 'Dairy', slot: 0 })).toBeNull()
-    expect(planDrop(items, groups, 'd1', { group: 'Frozen', slot: 0 })).toBeNull()
+    expect(planDrop(items, groups, 'd1', { group: 'Bakery', slot: 0 })).toBeNull()
+  })
+})
+
+describe('planDrop into an empty category', () => {
+  const items = [item('d1', 'Dairy', 0), item('d2', 'Dairy', 1), item('n1', null, 0)]
+  const groups = shown(items, ['Frozen'])
+
+  it('shows the empty category and drops at its start', () => {
+    expect(groups.map((g) => [g.label, g.items.length])).toEqual([
+      ['Dairy', 2],
+      ['Frozen', 0],
+      ['Utan kategori', 1],
+    ])
+    expect(planDrop(items, groups, 'd2', { group: 'Frozen', slot: 5 })).toEqual({
+      itemId: 'd2',
+      category: 'Frozen',
+      position: 0,
+    })
+  })
+
+  it('steps through the empty category with the keyboard', () => {
+    expect(stepTarget(groups, 'd2', { group: 'Dairy', slot: 1 }, 1)).toEqual({
+      group: 'Frozen',
+      slot: 0,
+    })
+    expect(stepTarget(groups, 'd2', { group: 'Frozen', slot: 0 }, 1)).toEqual({
+      group: UNCATEGORIZED_KEY,
+      slot: 0,
+    })
+  })
+
+  it('keeps a category named "none" apart from Utan kategori', () => {
+    const withNone = shown([item('x', 'none', 0), item('y', null, 0)])
+    expect(withNone.map((g) => g.label)).toEqual(['none', 'Utan kategori'])
+    expect(
+      planDrop([item('x', 'none', 0), item('y', null, 0)], withNone, 'y', {
+        group: 'none',
+        slot: 0,
+      }),
+    ).toMatchObject({ category: 'none' })
   })
 })
 
@@ -132,14 +182,14 @@ describe('stepTarget', () => {
     })
     // d2 is last of Dairy (slot 1 of 1 other): down enters the start of Utan kategori.
     expect(stepTarget(groups, 'd2', { group: 'Dairy', slot: 1 }, 1)).toEqual({
-      group: 'none',
+      group: UNCATEGORIZED_KEY,
       slot: 0,
     })
   })
 
   it('stops at the top and bottom of the list', () => {
     expect(stepTarget(groups, 'p1', { group: 'Produce', slot: 0 }, -1)).toBeNull()
-    expect(stepTarget(groups, 'n1', { group: 'none', slot: 0 }, 1)).toBeNull()
+    expect(stepTarget(groups, 'n1', { group: UNCATEGORIZED_KEY, slot: 0 }, 1)).toBeNull()
   })
 })
 
@@ -156,21 +206,16 @@ describe('targets', () => {
       group: 'Dairy',
       slot: 1,
     })
-    expect(resolveTarget(groups, 'a', { group: 'Frozen', slot: 0 })).toEqual({
+    expect(resolveTarget(groups, 'a', { group: 'Bakery', slot: 0 })).toEqual({
       group: 'Dairy',
       slot: 0,
     })
   })
 
   it('describes the place in Swedish', () => {
-    expect(describeTarget(groups, 'a', { group: 'Dairy', slot: 1 }, { withCategory: true })).toBe(
-      'plats 2 av 2 i Mejeri',
-    )
-    expect(describeTarget(groups, 'a', { group: 'none', slot: 0 }, { withCategory: true })).toBe(
+    expect(describeTarget(groups, 'a', { group: 'Dairy', slot: 1 })).toBe('plats 2 av 2 i Dairy')
+    expect(describeTarget(groups, 'a', { group: UNCATEGORIZED_KEY, slot: 0 })).toBe(
       'plats 1 av 2 i Utan kategori',
-    )
-    expect(describeTarget(groups, 'a', { group: 'Dairy', slot: 0 }, { withCategory: false })).toBe(
-      'plats 1 av 2',
     )
   })
 })

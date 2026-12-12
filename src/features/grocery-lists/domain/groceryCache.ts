@@ -1,14 +1,10 @@
 import type {
+  GroceryCategoryResponse,
   GroceryItemResponse,
   GroceryListDetailResponse,
   GroceryListResponse,
 } from '@/shared/api/types'
-import {
-  GROCERY_CATEGORIES,
-  UNCATEGORIZED_LABEL,
-  parseGroceryCategory,
-  type GroceryCategory,
-} from './groceryCategory'
+import { UNCATEGORIZED_LABEL, categoryNames, sameCategoryName } from './groceryCategory'
 
 /**
  * Pure updates of the cached grocery data, shared by mutation results and realtime events.
@@ -98,9 +94,47 @@ export function partitionItems(items: readonly GroceryItemResponse[]): {
   }
 }
 
+/** Categories are kept in their stored order. */
+const byPosition = (categories: GroceryCategoryResponse[]) =>
+  categories.sort((a, b) => a.position - b.position)
+
+/** Adds a category to the list or replaces the one with the same id. */
+export function upsertCategory(detail: Detail, category: GroceryCategoryResponse): Detail {
+  if (!detail || detail.id !== category.groceryListId) return detail
+  const existing = detail.categories.find((c) => c.id === category.id)
+  if (existing && existing.name === category.name && existing.position === category.position)
+    return detail
+  return {
+    ...detail,
+    categories: byPosition([...detail.categories.filter((c) => c.id !== category.id), category]),
+  }
+}
+
+export function removeCategory(detail: Detail, listId: string, categoryId: string): Detail {
+  if (!detail || detail.id !== listId || !detail.categories.some((c) => c.id === categoryId))
+    return detail
+  return { ...detail, categories: detail.categories.filter((c) => c.id !== categoryId) }
+}
+
+/** All of the list's categories in their new order. */
+export function replaceCategories(
+  detail: Detail,
+  listId: string,
+  categories: readonly GroceryCategoryResponse[],
+): Detail {
+  if (!detail || detail.id !== listId) return detail
+  const same =
+    detail.categories.length === categories.length &&
+    detail.categories.every((c, i) => {
+      const next = categories[i]
+      return c.id === next.id && c.name === next.name && c.position === next.position
+    })
+  return same ? detail : { ...detail, categories: byPosition([...categories]) }
+}
+
 export interface CategoryGroup<T> {
-  /** null for the last group: no category, or one this app does not know. */
-  category: GroceryCategory | null
+  /** The list category's stored name; null for the last group (no category, or an unknown one). */
+  category: string | null
   label: string
   items: T[]
 }
@@ -114,25 +148,41 @@ export function comparePosition(
 }
 
 /**
- * Groups items by category in store order. Uncategorised items and items with an unknown category
- * form a last group. Items in a group are ordered by position, then oldest first, whatever order
- * they were cached in; empty groups are left out.
+ * One group per category of the list in its stored order, empty ones included, matching item
+ * categories ignoring case. Items without a category, or with one the list does not have, form a
+ * last "Utan kategori" group, left out when empty. Items in a group are ordered by position, then
+ * oldest first, whatever order they were cached in.
  */
 export function groupByCategory<
   T extends { category?: string | null; position: number; createdAtUtc: string },
->(items: readonly T[]): CategoryGroup<T>[] {
-  const groups: CategoryGroup<T>[] = [
-    ...GROCERY_CATEGORIES.map((c): CategoryGroup<T> => ({
-      category: c.value,
-      label: c.label,
-      items: [],
-    })),
-    { category: null, label: UNCATEGORIZED_LABEL, items: [] },
-  ]
-  for (const item of items) {
-    const category = parseGroceryCategory(item.category)
-    groups.find((g) => g.category === category)?.items.push(item)
+>(
+  items: readonly T[],
+  categories: readonly Pick<GroceryCategoryResponse, 'name' | 'position'>[],
+): CategoryGroup<T>[] {
+  const groups = categoryNames(categories).map((name): CategoryGroup<T> => ({
+    category: name,
+    label: name,
+    items: [],
+  }))
+  const uncategorized: CategoryGroup<T> = {
+    category: null,
+    label: UNCATEGORIZED_LABEL,
+    items: [],
   }
+  for (const item of items) {
+    const raw = item.category
+    const group = raw ? groups.find((g) => sameCategoryName(g.label, raw)) : undefined
+    ;(group ?? uncategorized).items.push(item)
+  }
+  if (uncategorized.items.length > 0) groups.push(uncategorized)
   for (const group of groups) group.items.sort(comparePosition)
-  return groups.filter((g) => g.items.length > 0)
+  return groups
+}
+
+/** The items (ticked ones included) whose category is `name`, ignoring case. */
+export function itemsInCategory<T extends { category?: string | null }>(
+  items: readonly T[],
+  name: string,
+): T[] {
+  return items.filter((i) => !!i.category && sameCategoryName(i.category, name))
 }

@@ -7,9 +7,13 @@ import type {
 import {
   applyListToDetail,
   groupByCategory,
+  itemsInCategory,
   partitionItems,
+  removeCategory,
   removeItem,
   removeList,
+  replaceCategories,
+  upsertCategory,
   upsertItem,
   upsertList,
 } from './groceryCache'
@@ -162,37 +166,101 @@ describe('item reducers', () => {
   })
 
   describe('groupByCategory', () => {
-    it('groups in store order, leaves out empty groups and keeps input order within a group', () => {
+    const categories = (...names: string[]) => names.map((name, position) => ({ name, position }))
+
+    it('shows every category in stored order, empty ones included, keeping input order', () => {
       const items = [
-        item('milk', '1', { category: 'Dairy' }),
-        item('apple', '2', { category: 'Produce' }),
-        item('cheese', '3', { category: 'Dairy' }),
-        item('pen', '4', { category: 'Other' }),
+        item('milk', '1', { category: 'Mejeri' }),
+        item('apple', '2', { category: 'Frukt' }),
+        item('cheese', '3', { category: 'Mejeri' }),
       ]
-      const groups = groupByCategory(items)
+      const groups = groupByCategory(items, [
+        { name: 'Mejeri', position: 1 },
+        { name: 'Frukt', position: 0 },
+        { name: 'Fryst', position: 2 },
+      ])
       expect(groups.map((g) => [g.category, g.label, g.items.map((i) => i.id)])).toEqual([
-        ['Produce', 'Frukt & grönt', ['apple']],
-        ['Dairy', 'Mejeri', ['milk', 'cheese']],
-        ['Other', 'Övrigt', ['pen']],
+        ['Frukt', 'Frukt', ['apple']],
+        ['Mejeri', 'Mejeri', ['milk', 'cheese']],
+        ['Fryst', 'Fryst', []],
       ])
     })
 
-    it('puts uncategorised and unknown-category items in a last group', () => {
+    it('matches categories ignoring case and puts the rest in a last group', () => {
       const items = [
         item('a', '1'),
-        item('b', '2', { category: 'Pets' }),
-        item('c', '3', { category: 'bakery' }),
+        item('b', '2', { category: 'Djur' }),
+        item('c', '3', { category: 'bröd' }),
         item('d', '4', { category: null }),
       ]
-      const groups = groupByCategory(items)
+      const groups = groupByCategory(items, categories('Bröd'))
       expect(groups.map((g) => [g.category, g.label, g.items.map((i) => i.id)])).toEqual([
-        ['Bakery', 'Bröd', ['c']],
+        ['Bröd', 'Bröd', ['c']],
         [null, 'Utan kategori', ['a', 'b', 'd']],
       ])
     })
 
-    it('returns no groups for no items', () => {
-      expect(groupByCategory([])).toEqual([])
+    it('keeps a category named "none" apart from the uncategorised group', () => {
+      const groups = groupByCategory(
+        [item('a', '1', { category: 'none' }), item('b', '2')],
+        categories('none'),
+      )
+      expect(groups.map((g) => [g.category, g.items.map((i) => i.id)])).toEqual([
+        ['none', ['a']],
+        [null, ['b']],
+      ])
+    })
+
+    it('returns no groups for no categories and no items', () => {
+      expect(groupByCategory([], [])).toEqual([])
+    })
+  })
+
+  it('itemsInCategory finds ticked and unticked items ignoring case', () => {
+    const items = [
+      item('a', '1', { category: 'Mejeri' }),
+      item('b', '2', { category: 'mejeri', isChecked: true }),
+      item('c', '3', { category: 'Frukt' }),
+      item('d', '4'),
+    ]
+    expect(itemsInCategory(items, 'MEJERI').map((i) => i.id)).toEqual(['a', 'b'])
+  })
+
+  describe('categories', () => {
+    const category = (id: string, name: string, position: number, groceryListId = 'l1') => ({
+      id,
+      groceryListId,
+      name,
+      position,
+    })
+    const withCategories = (categories: ReturnType<typeof category>[]) =>
+      ({ ...detail([]), categories }) satisfies GroceryListDetailResponse
+
+    it('upsertCategory adds in stored order and ignores other lists or repeats', () => {
+      const d = withCategories([category('c1', 'Frukt', 0), category('c3', 'Fryst', 2)])
+      const added = upsertCategory(d, category('c2', 'Mejeri', 1))
+      expect(added?.categories.map((c) => c.name)).toEqual(['Frukt', 'Mejeri', 'Fryst'])
+      expect(upsertCategory(added, category('c2', 'Mejeri', 1))).toBe(added)
+      expect(upsertCategory(d, category('c9', 'X', 0, 'other'))).toBe(d)
+      expect(upsertCategory(undefined, category('c2', 'Mejeri', 1))).toBeUndefined()
+    })
+
+    it('removeCategory removes by id and leaves the cache alone otherwise', () => {
+      const d = withCategories([category('c1', 'Frukt', 0), category('c2', 'Mejeri', 1)])
+      expect(removeCategory(d, 'l1', 'c1')?.categories.map((c) => c.id)).toEqual(['c2'])
+      expect(removeCategory(d, 'l1', 'nope')).toBe(d)
+      expect(removeCategory(d, 'other', 'c1')).toBe(d)
+    })
+
+    it('replaceCategories takes the new order, same reference when unchanged', () => {
+      const d = withCategories([category('c1', 'Frukt', 0), category('c2', 'Mejeri', 1)])
+      const reordered = replaceCategories(d, 'l1', [
+        category('c2', 'Mejeri', 0),
+        category('c1', 'Frukt', 1),
+      ])
+      expect(reordered?.categories.map((c) => c.name)).toEqual(['Mejeri', 'Frukt'])
+      expect(replaceCategories(d, 'l1', d.categories)).toBe(d)
+      expect(replaceCategories(d, 'other', [])).toBe(d)
     })
   })
 })
@@ -206,7 +274,10 @@ describe('groupByCategory order', () => {
       item('p1', '2026-12-01T10:00:08Z', { category: 'Produce', position: 0 }),
       item('d2', '2026-12-01T10:00:02Z', { category: 'Dairy', position: 1 }),
     ]
-    const groups = groupByCategory(items)
+    const groups = groupByCategory(items, [
+      { name: 'Produce', position: 0 },
+      { name: 'Dairy', position: 1 },
+    ])
     expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([
       ['p1', 'p2'],
       ['d1', 'd2', 'd3'],
@@ -222,7 +293,7 @@ describe('groupByCategory order', () => {
       item('x', '2026-12-04T10:00:00Z', { position: 3 }),
       item('y', '2026-12-01T10:00:00Z', { category: 'Sauces', position: 3 }),
     ]
-    const [dairy, none] = groupByCategory(items)
+    const [dairy, none] = groupByCategory(items, [{ name: 'Dairy', position: 0 }])
     expect(dairy.items.map((i) => i.id)).toEqual(['first', 'old', 'mid', 'new'])
     expect(none.items.map((i) => i.id)).toEqual(['y', 'x'])
   })

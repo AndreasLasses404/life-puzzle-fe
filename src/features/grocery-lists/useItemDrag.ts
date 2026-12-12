@@ -46,8 +46,6 @@ interface Options {
   items: readonly GroceryItemResponse[]
   /** The shown (unticked) groups: the only drop targets. */
   groups: readonly ShownGroup[]
-  /** False for the flat "Att köpa" list: no category in the ghost or the announcements. */
-  grouped: boolean
   onMove: (move: MoveRequest) => void
 }
 
@@ -68,18 +66,18 @@ function scrollParent(element: Element): Element | null {
  * (Space/Enter picks up and drops, arrows move, Escape cancels). Hand-rolled; hit testing reads the
  * `data-row` (item id) and `data-catzone` (group key) attributes of the rendered rows and groups.
  */
-export function useItemDrag({ items, groups, grouped, onMove }: Options) {
+export function useItemDrag({ items, groups, onMove }: Options) {
   const [drag, setDrag] = useState<ItemDrag | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [focusId, setFocusId] = useState<string | null>(null)
   const dragRef = useRef<ItemDrag | null>(null)
-  const latest = useRef({ items, groups, grouped, onMove })
+  const latest = useRef({ items, groups, onMove })
   const pointer = useRef({ x: 0, y: 0 })
   const scroller = useRef<Element | null>(null)
   const droppedAt = useRef(Number.NEGATIVE_INFINITY)
 
   useEffect(() => {
-    latest.current = { items, groups, grouped, onMove }
+    latest.current = { items, groups, onMove }
   })
 
   const update = (next: ItemDrag | null) => {
@@ -87,7 +85,7 @@ export function useItemDrag({ items, groups, grouped, onMove }: Options) {
     setDrag(next)
   }
   const describe = (itemId: string, target: DropTarget) =>
-    describeTarget(latest.current.groups, itemId, target, { withCategory: latest.current.grouped })
+    describeTarget(latest.current.groups, itemId, target)
   const nameOf = (itemId: string) => latest.current.items.find((i) => i.id === itemId)?.name ?? ''
 
   const placeGhost = () => {
@@ -329,14 +327,14 @@ export function useItemDrag({ items, groups, grouped, onMove }: Options) {
       drag?.mode === 'pointer' && dragged
         ? {
             name: dragged.name,
-            label: grouped ? (targetGroup?.label ?? null) : null,
+            label: targetGroup?.label ?? null,
             origin: drag.origin,
           }
         : null,
     /** The group a "Släpp här" zone is shown in. */
-    dropZoneGroup: drag?.mode === 'pointer' && drag.overZone && grouped ? resolved?.group : null,
+    dropZoneGroup: drag?.mode === 'pointer' && drag.overZone ? resolved?.group : null,
     /** The group highlighted as the target. */
-    targetGroup: drag && grouped ? (resolved?.group ?? null) : null,
+    targetGroup: drag ? (resolved?.group ?? null) : null,
     /** True within 300 ms after a drop or cancel. */
     justDropped: () => Date.now() - droppedAt.current < CLICK_GUARD_MS,
   }

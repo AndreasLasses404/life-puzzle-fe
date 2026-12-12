@@ -42,9 +42,10 @@ function setup(items: GroceryItemResponse[]) {
   registerGroceryEventHandlers(hub, queryClient, household)
   const cached = () => queryClient.getQueryData<GroceryListDetailResponse>(key)
   const order = () =>
-    groupByCategory(cached()?.items ?? []).flatMap((g) =>
-      g.items.map((i) => `${i.name}:${i.position}`),
-    )
+    groupByCategory(cached()?.items ?? [], [
+      { name: 'Produce', position: 0 },
+      { name: 'Dairy', position: 1 },
+    ]).flatMap((g) => g.items.map((i) => `${i.name}:${i.position}`))
   return { hub, queryClient, cached, order }
 }
 
@@ -115,6 +116,44 @@ describe('GroceryItemsReordered', () => {
       householdId: household,
       groceryListId: 'unknown',
       items: [item('b', 0, { groceryListId: 'unknown' })],
+    })
+    expect(cached()).toBe(before)
+  })
+})
+
+describe('category events', () => {
+  const category = (id: string, name: string, position: number) => ({
+    id,
+    groceryListId: list,
+    name,
+    position,
+  })
+
+  it('adds, reorders and removes categories made by others', () => {
+    const { hub, cached } = setup([])
+    const names = () => cached()?.categories.map((c) => c.name)
+    hub.emit('GroceryCategoryCreated', category('c1', 'Mejeri', 0))
+    hub.emit('GroceryCategoryCreated', category('c2', 'Frukt', 1))
+    expect(names()).toEqual(['Mejeri', 'Frukt'])
+    hub.emit('GroceryCategoriesReordered', {
+      householdId: household,
+      groceryListId: list,
+      categories: [category('c2', 'Frukt', 0), category('c1', 'Mejeri', 1)],
+    })
+    expect(names()).toEqual(['Frukt', 'Mejeri'])
+    hub.emit('GroceryCategoryDeleted', { householdId: household, groceryListId: list, id: 'c2' })
+    expect(names()).toEqual(['Mejeri'])
+  })
+
+  it('ignores events for another household', () => {
+    const { hub, cached } = setup([])
+    hub.emit('GroceryCategoryCreated', category('c1', 'Mejeri', 0))
+    const before = cached()
+    hub.emit('GroceryCategoryDeleted', { householdId: 'other', groceryListId: list, id: 'c1' })
+    hub.emit('GroceryCategoriesReordered', {
+      householdId: 'other',
+      groceryListId: list,
+      categories: [],
     })
     expect(cached()).toBe(before)
   })

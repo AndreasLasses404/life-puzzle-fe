@@ -1,10 +1,12 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { GROCERY_CATEGORIES, NO_CATEGORY, NO_CATEGORY_LABEL } from '../domain/groceryCategory'
+import { NO_CATEGORY_LABEL, NO_CATEGORY_OPTION, categoryOption } from '../domain/groceryCategory'
 
 interface Props {
   /** Id for the caller's <Label htmlFor>. */
   id: string
-  /** A category, NO_CATEGORY, or '' for no selection (shows the placeholder). */
+  /** The list's category names in their order. */
+  categories: readonly string[]
+  /** An option value (categoryOption / NO_CATEGORY_OPTION), or '' for no selection (placeholder). */
   value: string
   onValueChange: (value: string) => void
   placeholder?: string
@@ -12,9 +14,10 @@ interface Props {
   className?: string
 }
 
-/** Aisle picker: the known categories in store order plus "Ingen kategori". */
+/** Category picker: "Ingen kategori" and then the list's own categories in order. */
 export function CategorySelect({
   id,
+  categories,
   value,
   onValueChange,
   placeholder,
@@ -27,10 +30,10 @@ export function CategorySelect({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NO_CATEGORY}>{NO_CATEGORY_LABEL}</SelectItem>
-        {GROCERY_CATEGORIES.map((c) => (
-          <SelectItem key={c.value} value={c.value}>
-            {c.label}
+        <SelectItem value={NO_CATEGORY_OPTION}>{NO_CATEGORY_LABEL}</SelectItem>
+        {categories.map((name) => (
+          <SelectItem key={name} value={categoryOption(name)}>
+            {name}
           </SelectItem>
         ))}
       </SelectContent>

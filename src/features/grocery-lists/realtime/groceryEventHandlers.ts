@@ -4,8 +4,11 @@ import { groceryListKeys } from '../api/groceryListKeys'
 import { hasPendingItemMutation } from '../api/useGroceryItemMutations'
 import {
   applyListToDetail,
+  removeCategory,
   removeItem,
   removeList,
+  replaceCategories,
+  upsertCategory,
   upsertItem,
   upsertList,
 } from '../domain/groceryCache'
@@ -77,4 +80,20 @@ export function registerGroceryEventHandlers(
     if (isPending(groceryListId, groceryItemId)) return
     updateDetail(groceryListId, (d) => removeItem(d, groceryItemId))
   })
+
+  // A category event carries no household id when it is the category itself; the detail key has it.
+  connection.on('GroceryCategoryCreated', (category) =>
+    updateDetail(category.groceryListId, (d) => upsertCategory(d, category)),
+  )
+  connection.on('GroceryCategoryDeleted', ({ householdId: from, groceryListId, id }) => {
+    if (from !== householdId) return
+    updateDetail(groceryListId, (d) => removeCategory(d, groceryListId, id))
+  })
+  connection.on(
+    'GroceryCategoriesReordered',
+    ({ householdId: from, groceryListId, categories }) => {
+      if (from !== householdId) return
+      updateDetail(groceryListId, (d) => replaceCategories(d, groceryListId, categories))
+    },
+  )
 }

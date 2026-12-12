@@ -33,7 +33,7 @@ test('create a list, add, tick and clear items', async ({ page }) => {
   await page.getByLabel('Mängd').fill('2 l')
   await name.press('Enter')
   await expect(
-    page.getByRole('list', { name: 'Att köpa' }).getByRole('checkbox', { name: 'Mjölk' }),
+    page.getByRole('list', { name: 'Utan kategori' }).getByRole('checkbox', { name: 'Mjölk' }),
   ).toBeVisible()
   await expect(name).toBeFocused()
   await name.fill('Ägg')
@@ -64,17 +64,17 @@ test('drag an item into another category with the pointer', async ({ page }) => 
     groceryLists: [
       {
         ...groceryListIcaDetail,
-        categories: ['Dairy', 'Produce'].map((name, position) => ({
+        categories: ['Frukt & grönt', 'Mejeri'].map((name, position) => ({
           id: `cccccccc-cccc-4ccc-8ccc-00000000000${position + 1}`,
           groceryListId: groceryListIca.id,
           name,
           position,
         })),
         items: [
-          item(1, 'Mjölk', 'Dairy', 0),
-          item(2, 'Ost', 'Dairy', 1),
-          item(3, 'Gurka', 'Produce', 0),
-          item(4, 'Äpple', 'Produce', 1),
+          item(1, 'Mjölk', 'Mejeri', 0),
+          item(2, 'Ost', 'Mejeri', 1),
+          item(3, 'Gurka', 'Frukt & grönt', 0),
+          item(4, 'Äpple', 'Frukt & grönt', 1),
         ],
       },
     ],
@@ -123,9 +123,17 @@ test('Escape cancels a pointer drag without changes', async ({ page }) => {
     groceryLists: [
       {
         ...groceryListIcaDetail,
+        categories: [
+          {
+            id: 'cccccccc-cccc-4ccc-8ccc-000000000001',
+            groceryListId: groceryListIca.id,
+            name: 'Mejeri',
+            position: 0,
+          },
+        ],
         items: [
-          { ...groceryItemMilk, category: 'Dairy', position: 0 },
-          { ...groceryItemBread, isChecked: false, category: 'Dairy', position: 1 },
+          { ...groceryItemMilk, category: 'Mejeri', position: 0 },
+          { ...groceryItemBread, isChecked: false, category: 'Mejeri', position: 1 },
         ],
       },
     ],
@@ -151,11 +159,19 @@ test('dragging near the bottom edge scrolls the list', async ({ page }) => {
     groceryLists: [
       {
         ...groceryListIcaDetail,
+        categories: [
+          {
+            id: 'cccccccc-cccc-4ccc-8ccc-000000000001',
+            groceryListId: groceryListIca.id,
+            name: 'Mejeri',
+            position: 0,
+          },
+        ],
         items: Array.from({ length: 30 }, (_, i) => ({
           ...groceryItemMilk,
           id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i + 1).padStart(12, '0')}`,
           name: `Vara ${i + 1}`,
-          category: 'Dairy',
+          category: 'Mejeri',
           position: i,
           quantity: null,
         })),
