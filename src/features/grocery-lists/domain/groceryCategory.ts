@@ -50,3 +50,21 @@ export function optionCategory(value: string | undefined): string | null | undef
   if (value?.startsWith(CATEGORY_PREFIX)) return value.slice(CATEGORY_PREFIX.length)
   return undefined
 }
+
+/** Longest item name the backend accepts. */
+export const MAX_ITEM_NAME_LENGTH = 200
+
+export type NewItem =
+  { kind: 'blank' } | { kind: 'duplicate' } | { kind: 'too-long' } | { kind: 'ok'; name: string }
+
+/**
+ * A typed item name for one category: blank, longer than the backend allows, already among the
+ * category's item names (ignoring case and surrounding whitespace), or the trimmed name to add.
+ */
+export function checkNewItem(existingNames: readonly string[], typed: string): NewItem {
+  const name = typed.trim()
+  if (!name) return { kind: 'blank' }
+  if (name.length > MAX_ITEM_NAME_LENGTH) return { kind: 'too-long' }
+  if (existingNames.some((n) => sameCategoryName(n.trim(), name))) return { kind: 'duplicate' }
+  return { kind: 'ok', name }
+}
