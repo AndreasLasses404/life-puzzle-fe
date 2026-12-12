@@ -7,7 +7,7 @@ import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { ResponsiveSheet } from '@/shared/ui/ResponsiveSheet'
 import { useDeleteGroceryItem, useUpdateGroceryItem } from '../api/useGroceryItemMutations'
-import { NO_CATEGORY, parseGroceryCategory } from '../domain/groceryCategory'
+import { NO_CATEGORY_OPTION, categoryOption } from '../domain/groceryCategory'
 import { CategorySelect } from './CategorySelect'
 import {
   groceryItemSchema,
@@ -20,11 +20,13 @@ interface Props {
   listId: string
   /** The item as currently cached; null closes the sheet (also when someone else deletes it). */
   item: GroceryItemResponse | null
+  /** The list's category names in their order. */
+  categories: readonly string[]
   onClose: () => void
 }
 
 /** Edit an item's name and quantity, or delete it. Changes show at once (optimistic). */
-export function GroceryItemSheet({ householdId, listId, item, onClose }: Props) {
+export function GroceryItemSheet({ householdId, listId, item, categories, onClose }: Props) {
   return (
     <ResponsiveSheet
       open={item !== null}
@@ -39,6 +41,7 @@ export function GroceryItemSheet({ householdId, listId, item, onClose }: Props) 
           householdId={householdId}
           listId={listId}
           item={item}
+          categories={categories}
           onDone={onClose}
         />
       )}
@@ -50,19 +53,25 @@ function ItemForm({
   householdId,
   listId,
   item,
+  categories,
   onDone,
 }: {
   householdId: string
   listId: string
   item: GroceryItemResponse
+  categories: readonly string[]
   onDone: () => void
 }) {
   const update = useUpdateGroceryItem(householdId, listId)
   const remove = useDeleteGroceryItem(householdId, listId)
-  // A category this app does not know matches no option: the picker starts empty, and as long as
+  // A category the list does not have matches no option: the picker starts empty, and as long as
   // it is left alone the original value is sent back unchanged.
-  const [initialCategory] = useState<NonNullable<GroceryItemFormValues['category']>>(() =>
-    !item.category ? NO_CATEGORY : (parseGroceryCategory(item.category) ?? ''),
+  const [initialCategory] = useState(() =>
+    !item.category
+      ? NO_CATEGORY_OPTION
+      : categories.includes(item.category)
+        ? categoryOption(item.category)
+        : '',
   )
   const {
     register,
@@ -81,9 +90,7 @@ function ItemForm({
       itemId: item.id,
       isChecked: item.isChecked,
       ...body,
-      category: untouched
-        ? (parseGroceryCategory(item.category) ?? (item.category || null))
-        : body.category,
+      category: untouched ? (item.category ?? null) : body.category,
       // PUT replaces the item, so the pantry link is passed on as it is.
       pantryItemId: item.pantryItemId ?? null,
       pantryQuantity: item.pantryQuantity ?? null,
@@ -125,6 +132,7 @@ function ItemForm({
           render={({ field }) => (
             <CategorySelect
               id="grocery-edit-category"
+              categories={categories}
               className="w-full"
               value={field.value ?? ''}
               onValueChange={field.onChange}

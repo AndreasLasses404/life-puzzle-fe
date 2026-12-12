@@ -1,10 +1,15 @@
 import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
-import type { GroceryItemResponse, GroceryListResponse } from '@/shared/api/types'
+import type {
+  GroceryCategoryResponse,
+  GroceryItemResponse,
+  GroceryListResponse,
+} from '@/shared/api/types'
 import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
@@ -15,7 +20,9 @@ import {
 } from './api/useGroceryItemMutations'
 import { useMembers } from '@/features/members/api/useMembers'
 import { useSetGroceryListShopper } from './api/useGroceryListMutations'
+import { useAddGroceryCategory, useRemoveGroceryCategory } from './api/useGroceryCategoryMutations'
 import { useGroceryList } from './api/useGroceryLists'
+import { AddCategoryForm } from './components/AddCategoryForm'
 import { AddItemForm } from './components/AddItemForm'
 import { DragGhost } from './components/DragGhost'
 import { GroceryItemRow } from './components/GroceryItemRow'
@@ -25,13 +32,15 @@ import { CompleteListButton } from './components/CompleteListButton'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { groceryListKeys } from './api/groceryListKeys'
-import { groupByCategory, partitionItems, removeList } from './domain/groceryCache'
+import { groupByCategory, itemsInCategory, partitionItems, removeList } from './domain/groceryCache'
+import { categoryNames, categoryStatus } from './domain/groceryCategory'
 import { groupKey } from './domain/groceryDrag'
 import { completedByText, isDone, listDate, shopperText } from './domain/groceryOverview'
 import { useItemDrag } from './useItemDrag'
 import { useHouseholdRealtimeStatus } from '@/features/households/realtime/HouseholdRealtimeStatusContext'
 
 const NO_ITEMS: GroceryItemResponse[] = []
+const NO_CATEGORIES: GroceryCategoryResponse[] = []
 
 export function GroceryListPage() {
   const { listId = '' } = useParams()
@@ -56,6 +65,8 @@ function GroceryListView({
   const move = useMoveGroceryItem(householdId, listId)
   const clearChecked = useClearCheckedItems(householdId, listId)
   const setShopper = useSetGroceryListShopper(householdId, listId)
+  const addCategory = useAddGroceryCategory(householdId, listId)
+  const removeCategory = useRemoveGroceryCategory(householdId, listId)
   const { data: members } = useMembers(householdId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useHouseholdRealtimeStatus()
@@ -64,11 +75,11 @@ function GroceryListView({
   // A 404 also arrives after a remote delete, while the old data is still cached.
   const deleted = error instanceof ApiError && error.status === 404
   const items = list?.items ?? NO_ITEMS
+  const categoryList = list?.categories ?? NO_CATEGORIES
+  const categories = categoryNames(categoryList)
   const { toBuy, checked } = partitionItems(items)
-  const groups = groupByCategory(toBuy)
-  // Headings only once something is categorised; otherwise the flat list stays as it was.
-  const grouped = groups.some((g) => g.category !== null)
-  const dnd = useItemDrag({ items, groups, grouped, onMove: (request) => move.mutate(request) })
+  const groups = groupByCategory(toBuy, categoryList)
+  const dnd = useItemDrag({ items, groups, onMove: (request) => move.mutate(request) })
 
   useEffect(() => {
     if (!deleted) return
@@ -158,45 +169,65 @@ function GroceryListView({
       ) : null}
       {!done && (
         // Hidden, not unmounted, during a drag so a half-typed name survives it.
-        <div hidden={dnd.dragging}>
-          <AddItemForm householdId={householdId} listId={listId} />
+        <div hidden={dnd.dragging} className="flex flex-col gap-3">
+          <AddItemForm householdId={householdId} listId={listId} categories={categories} />
+          <AddCategoryForm existing={categories} onAdd={(name) => addCategory.mutate(name)} />
         </div>
       )}
-      {grouped ? (
-        groups.map((group) => {
-          const key = groupKey(group)
-          const headingId = `${toBuyHeadingId}-${key}`
-          return (
-            <section
-              key={headingId}
-              data-catzone={key}
-              className={cn(
-                'flex flex-col gap-1 rounded-[24px] transition-colors',
-                dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
-              )}
-            >
-              <h2 id={headingId} className="px-1 text-sm font-medium text-muted-foreground">
+      {categories.length === 0 && (
+        <p className="px-1 text-sm text-muted-foreground">
+          Börja med att lägga till en kategori ovan, till exempel Frukt &amp; grönt, och lägg sedan
+          till varor i den.
+        </p>
+      )}
+      {groups.map((group, index) => {
+        const key = groupKey(group)
+        // By index: a category name may hold spaces, which aria-labelledby would split.
+        const headingId = `${toBuyHeadingId}-${index}`
+        const name = group.category
+        const all = name === null ? [] : itemsInCategory(items, name)
+        const category = name === null ? undefined : categoryList.find((c) => c.name === name)
+        return (
+          <section
+            key={`category:${key}`}
+            data-catzone={key}
+            className={cn(
+              'flex flex-col gap-1 rounded-[24px] transition-colors',
+              dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
+            )}
+          >
+            <div className="flex items-center gap-2 px-1">
+              <h2 id={headingId} className="text-sm font-medium text-muted-foreground">
                 {group.label}
               </h2>
+              {name !== null && (
+                <span className="text-xs text-muted-foreground">{categoryStatus(all)}</span>
+              )}
+              {!done && category && all.length === 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="ml-auto size-7"
+                  aria-label={`Ta bort den tomma kategorin ${category.name}`}
+                  onClick={() => removeCategory.mutate(category.id)}
+                >
+                  <X aria-hidden className="size-4" />
+                </Button>
+              )}
+            </div>
+            {group.items.length > 0 && (
               <ul
                 aria-labelledby={headingId}
                 className="divide-y divide-secondary rounded-[20px] bg-card px-3"
               >
                 {group.items.map(renderRow)}
               </ul>
-              {dnd.dropZoneGroup === key && <DropHere />}
-            </section>
-          )
-        })
-      ) : (
-        <ul
-          aria-label="Att köpa"
-          data-catzone={groups[0] ? groupKey(groups[0]) : 'none'}
-          className="divide-y divide-secondary rounded-[20px] bg-card px-3"
-        >
-          {groups.flatMap((group) => group.items).map(renderRow)}
-        </ul>
-      )}
+            )}
+            {dnd.dropZoneGroup === key && <DropHere />}
+          </section>
+        )
+      })}
       {checked.length > 0 && (
         <section aria-labelledby={checkedHeadingId} className="flex flex-col gap-1">
           <div className="flex items-center justify-between px-1">
@@ -242,6 +273,7 @@ function GroceryListView({
             householdId={householdId}
             listId={listId}
             item={list.items.find((i) => i.id === openItemId) ?? null}
+            categories={categories}
             onClose={() => setOpenItemId(null)}
           />
           <CompleteListButton householdId={householdId} list={list} />
