@@ -26,8 +26,12 @@ scope.
 > **Update:** reordering unticked items is now supported: drag a ⠿ handle (mouse or touch), or use
 > the keyboard (Space/Enter to pick up and drop, arrows to move, Escape to cancel), to move an item
 > inside its category or into another shown category. The order is saved per category through
-> `MoveGroceryItem` and synced to other devices with `GroceryItemsReordered`. Reordering the
-> categories themselves is still out of scope (they keep the fixed store order).
+> `MoveGroceryItem` and synced to other devices with `GroceryItemsReordered`. Categories can be
+> reordered by drag too (a ⠿ handle in each category header, same mouse, touch and keyboard
+> controls; "Utan kategori" stays last and has no handle): the new order is saved through
+> `ReorderGroceryCategories` and synced to other devices with `GroceryCategoriesReordered`. While
+> dragging, a placeholder gap opens at the landing place and the neighbours slide (animations are
+> off under `prefers-reduced-motion`).
 - Offline editing (queueing changes while offline). Reads may show cached data; writes need a
   connection.
 - Showing who changed what, or presence ("Anna is viewing").

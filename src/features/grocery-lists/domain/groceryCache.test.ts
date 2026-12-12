@@ -5,6 +5,7 @@ import type {
   GroceryListResponse,
 } from '@/shared/api/types'
 import {
+  applyCategoryOrder,
   applyListToDetail,
   groupByCategory,
   itemsInCategory,
@@ -261,6 +262,25 @@ describe('item reducers', () => {
       expect(reordered?.categories.map((c) => c.name)).toEqual(['Mejeri', 'Frukt'])
       expect(replaceCategories(d, 'l1', d.categories)).toBe(d)
       expect(replaceCategories(d, 'other', [])).toBe(d)
+    })
+
+    it('applyCategoryOrder renumbers the categories in the order of the ids', () => {
+      const d = withCategories([
+        category('c1', 'Frukt', 0),
+        category('c2', 'Mejeri', 1),
+        category('c3', 'Fryst', 2),
+      ])
+      const next = applyCategoryOrder(d, 'l1', ['c3', 'c1', 'c2'])
+      expect(next?.categories.map((c) => `${c.id}:${c.position}`)).toEqual(['c3:0', 'c1:1', 'c2:2'])
+      expect(applyCategoryOrder(d, 'l1', ['c1', 'c2', 'c3'])).toBe(d)
+      expect(applyCategoryOrder(d, 'other', ['c3', 'c1', 'c2'])).toBe(d)
+      expect(applyCategoryOrder(undefined, 'l1', ['c1'])).toBeUndefined()
+      // Unknown ids are skipped, categories left out keep their order at the end.
+      expect(applyCategoryOrder(d, 'l1', ['c3', 'x'])?.categories.map((c) => c.id)).toEqual([
+        'c3',
+        'c1',
+        'c2',
+      ])
     })
   })
 })

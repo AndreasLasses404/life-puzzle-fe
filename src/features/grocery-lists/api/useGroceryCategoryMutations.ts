@@ -3,7 +3,12 @@ import { toast } from 'sonner'
 import { unwrap } from '@/shared/api/apiError'
 import type { GroceryListDetailResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
-import { removeCategory, upsertCategory } from '../domain/groceryCache'
+import {
+  applyCategoryOrder,
+  removeCategory,
+  replaceCategories,
+  upsertCategory,
+} from '../domain/groceryCache'
 import { groceryListKeys } from './groceryListKeys'
 
 /**
@@ -63,5 +68,33 @@ export function useRemoveGroceryCategory(householdId: string, listId: string) {
       cache.update((d) => removeCategory(d, listId, categoryId))
     },
     onError: () => cache.resync('Kunde inte ta bort kategorin.'),
+  })
+}
+
+/**
+ * Stores a new order of the list's categories (all of their ids, in the new order). The order
+ * shows at once; the server's answer then replaces it, and a failure puts the old one back.
+ */
+export function useReorderGroceryCategories(householdId: string, listId: string) {
+  const api = useApi()
+  const cache = useCategoryCache(householdId, listId)
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (categoryIds: string[]) =>
+      unwrap(
+        await api.PUT(
+          '/api/households/{householdId}/grocery-lists/{groceryListId}/categories/order',
+          {
+            params: { path: { householdId, groceryListId: listId } },
+            body: { categoryIds },
+          },
+        ),
+      ),
+    onMutate: async (categoryIds) => {
+      await cache.queryClient.cancelQueries({ queryKey: cache.queryKey })
+      cache.update((d) => applyCategoryOrder(d, listId, categoryIds))
+    },
+    onSuccess: (categories) => cache.update((d) => replaceCategories(d, listId, categories)),
+    onError: () => cache.resync('Kunde inte flytta kategorin.'),
   })
 }

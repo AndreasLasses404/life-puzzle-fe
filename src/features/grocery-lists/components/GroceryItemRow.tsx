@@ -3,6 +3,7 @@ import type { GroceryItemResponse } from '@/shared/api/types'
 import { cn } from '@/shared/lib/cn'
 import { Checkbox } from '@/shared/ui/checkbox'
 import type { RowDrag } from '../useItemDrag'
+import { DropGap } from './DropGap'
 
 interface Props {
   item: Pick<GroceryItemResponse, 'id' | 'name' | 'quantity' | 'isChecked'>
@@ -16,7 +17,7 @@ interface Props {
 
 /** A checkbox to tick the item off and its name/quantity, which opens the item for editing. */
 export function GroceryItemRow({ item, onToggle, onOpen, readOnly = false, drag }: Props) {
-  const line = drag?.state.line
+  const state = drag?.state
   const rowClass = cn(
     'flex flex-1 items-center gap-3 py-3 pr-1 text-left text-[15px] font-medium',
     item.isChecked && 'text-muted-foreground line-through',
@@ -28,55 +29,53 @@ export function GroceryItemRow({ item, onToggle, onOpen, readOnly = false, drag 
     </>
   )
   return (
+    // The dragged row collapses (its height animates to 0 through the grid track) instead of
+    // staying in place: the gap at the landing place takes its room. It stays mounted, for the
+    // handle holds the pointer.
     <li
       data-row={drag ? item.id : undefined}
       className={cn(
-        'relative flex min-h-[50px] items-center gap-3',
-        drag?.state.dragged && 'opacity-30',
+        'grid grid-rows-[1fr] transition-[grid-template-rows] duration-[180ms] ease-out motion-reduce:transition-none',
+        state?.dragged && 'grid-rows-[0fr] border-b-0',
+        state?.landed && 'animate-in fade-in-60 zoom-in-95 motion-reduce:animate-none',
       )}
     >
-      {line === 'before' && <DropLine className="-top-0.5" />}
-      <Checkbox
-        className="size-[22px] rounded-[7px] border-2 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
-        checked={item.isChecked}
-        disabled={readOnly}
-        onCheckedChange={(checked) => onToggle(checked === true)}
-        aria-label={item.name}
-      />
-      {readOnly ? (
-        <div className={rowClass}>{content}</div>
-      ) : (
-        <button type="button" onClick={onOpen} className={rowClass}>
-          {content}
-        </button>
-      )}
-      {drag && (
-        <button
-          type="button"
-          aria-label={`Flytta ${item.name}`}
-          data-handle={item.id}
-          {...drag.handleProps}
-          className="flex h-[46px] w-11 flex-none cursor-grab touch-none select-none items-center justify-center rounded-lg text-xl leading-none text-muted-foreground [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-ring"
-          style={{ touchAction: 'none' }}
+      <div className={cn('min-h-0', state?.dragged && 'overflow-hidden')}>
+        {state?.active && (
+          <DropGap kind="item" open={state.gapBefore} label={state.placeholderName} />
+        )}
+        <div
+          data-row-body={drag ? item.id : undefined}
+          className="relative flex min-h-[50px] items-center gap-3"
         >
-          <span aria-hidden="true">⠿</span>
-        </button>
-      )}
-      {line === 'after' && <DropLine className="-bottom-0.5" />}
+          <Checkbox
+            className="size-[22px] rounded-[7px] border-2 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+            checked={item.isChecked}
+            disabled={readOnly}
+            onCheckedChange={(checked) => onToggle(checked === true)}
+            aria-label={item.name}
+          />
+          {readOnly ? (
+            <div className={rowClass}>{content}</div>
+          ) : (
+            <button type="button" onClick={onOpen} className={rowClass}>
+              {content}
+            </button>
+          )}
+          {drag && (
+            <button
+              type="button"
+              aria-label={`Flytta ${item.name}`}
+              data-handle={item.id}
+              {...drag.handleProps}
+              className="flex h-[46px] w-11 flex-none cursor-grab touch-none select-none items-center justify-center rounded-lg text-xl leading-none text-muted-foreground [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-ring"
+              style={{ touchAction: 'none' }}
+            >
+              <span aria-hidden="true">⠿</span>
+            </button>
+          )}
+        </div>
+      </div>
     </li>
-  )
-}
-
-/** The line showing where a dragged item will land. */
-function DropLine({ className }: { className: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-drop-line=""
-      className={cn(
-        'pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-primary',
-        className,
-      )}
-    />
   )
 }
