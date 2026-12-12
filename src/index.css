@@ -66,6 +66,10 @@
   --member-5: #7a5fa8;
   --member-6: #2f8b94;
   --member-household: #8c91a3;
+  /* Home: how a member's income splits (expenses, food account, left). */
+  --split-expenses: #5570b8;
+  --split-food: #c8963a;
+  --split-left: #b85a72;
   /* Height of the fixed bottom bar; pinned page controls sit above it. */
   --bottom-nav-h: calc(4.75rem + env(safe-area-inset-bottom));
 }
@@ -108,6 +112,9 @@
   --color-member-5: var(--member-5);
   --color-member-6: var(--member-6);
   --color-member-household: var(--member-household);
+  --color-split-expenses: var(--split-expenses);
+  --color-split-food: var(--split-food);
+  --color-split-left: var(--split-left);
 }
 
 @layer base {

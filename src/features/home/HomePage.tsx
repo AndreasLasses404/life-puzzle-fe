@@ -12,6 +12,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { FoodAccountCard } from './components/FoodAccountCard'
 import { GroceryCard } from './components/GroceryCard'
 import { HomeHeader } from './components/HomeHeader'
+import { IncomeSplitCard } from './components/IncomeSplitCard'
 import { NeedsAttentionCard } from './components/NeedsAttentionCard'
 import { TodayScheduleCard } from './components/TodayScheduleCard'
 
@@ -24,6 +25,9 @@ export function HomePage() {
   const monthPath = paths.economyMonth(householdId, ym)
   const month = lookup.status === 'found' ? lookup.month : undefined
   const thisMonth = monthName(ym.month)
+  const myRow = memberId
+    ? month?.settlement.members.find((m) => m.memberId === memberId)
+    : undefined
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -48,6 +52,7 @@ export function HomePage() {
           statusLabel={formatMonthStatus(month.status, month.settledAtUtc, ym)}
         />
       )}
+      {myRow && <IncomeSplitCard member={myRow} />}
       <TodayScheduleCard householdId={householdId} />
       <div className="grid grid-cols-2 gap-2.5">
         <GroceryCard householdId={householdId} />
