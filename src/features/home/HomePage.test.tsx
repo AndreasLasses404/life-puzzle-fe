@@ -210,6 +210,65 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
+  describe('the income split card', () => {
+    const split = /Vart din inkomst går/
+
+    it("shows the caller's income and how it splits", async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      renderHome()
+      const card = await screen.findByRole('region', { name: split })
+      expect(within(card).getByRole('heading', { name: split })).toBeInTheDocument()
+      expect(within(card).getByText(formatMoney(42000, 'SEK'), keepSpaces)).toBeInTheDocument()
+      const rows = within(card)
+        .getAllByRole('listitem')
+        .map((r) => r.textContent?.replace(/\s/g, ' '))
+      const row = (label: string, amount: number, percent: string) =>
+        `${label}${formatMoney(amount, 'SEK')}${percent}`.replace(/\s/g, ' ')
+      expect(rows).toEqual([
+        row('Dina utgifter', 12900, '31 %'),
+        row('Matkonto', 4000, '10 %'),
+        row('Kvar före överföring', 25100, '60 %'),
+      ])
+      expect(within(card).getByRole('img')).toHaveAccessibleName(
+        expect.stringContaining(formatMoney(25100, 'SEK')),
+      )
+      expect(card.closest('a')).toBeNull()
+    })
+
+    it('sits right after the month summary and before the schedule', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      renderHome()
+      const card = await screen.findByRole('region', { name: split })
+      expect(card.previousElementSibling).toBe(
+        screen.getByRole('link', { name: /Alla behåller i december/ }),
+      )
+      expect(card.nextElementSibling).toBe(screen.getByRole('link', { name: /^Idag/ }))
+    })
+
+    it('is absent when the caller is not in the settlement', async () => {
+      mockHouseholdData({ months: [monthDec2026] })
+      mockGroceryData([])
+      server.use(
+        http.get(`${API_BASE_URL}/api/households/${household.id}`, () =>
+          HttpResponse.json({ ...household, memberId: '99999999-9999-4999-8999-999999999999' }),
+        ),
+      )
+      renderHome()
+      await screen.findByRole('link', { name: /Alla behåller i december/ })
+      expect(screen.queryByRole('region', { name: split })).toBeNull()
+    })
+
+    it('is absent when the month is missing', async () => {
+      mockHouseholdData({ months: [] })
+      mockGroceryData([])
+      renderHome()
+      await screen.findByRole('link', { name: /December är inte skapad än/ })
+      expect(screen.queryByRole('region', { name: split })).toBeNull()
+    })
+  })
+
   describe('the Idag schedule card', () => {
     // The fake "today" is Saturday 2026-12-05.
     let eventSequence = 0
