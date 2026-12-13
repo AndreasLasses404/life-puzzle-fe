@@ -345,6 +345,26 @@ describe('GroceryListPage', () => {
       expect(within(section('Fryst')).getByText('Tom')).toBeInTheDocument()
     })
 
+    it('frames each category, empty and uncategorised ones included, but not Avbockat', async () => {
+      renderList(
+        createFakeHouseholdHub(),
+        withItems(
+          [
+            mjolk('Mejeri'),
+            mjolk(null, { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8' }),
+            groceryItemBread,
+          ],
+          ['Mejeri', 'Fryst'],
+        ),
+      )
+      await screen.findByRole('heading', { name: 'Mejeri' })
+      expect(section('Mejeri')).toHaveAttribute('data-category-frame')
+      expect(section('Fryst')).toHaveAttribute('data-category-frame')
+      expect(section('Utan kategori')).toHaveAttribute('data-category-frame')
+      expect(section('Mejeri')).toHaveClass('border', 'border-border', 'rounded-[24px]')
+      expect(section('Avbockat (1)')).not.toHaveAttribute('data-category-frame')
+    })
+
     it('offers × only on categories without items, ticked ones included', async () => {
       renderList(
         createFakeHouseholdHub(),
@@ -467,6 +487,8 @@ describe('GroceryListPage', () => {
       await screen.findByRole('heading', { name: 'Fryst' })
       expect(within(section('Fryst')).getByText('Tom')).toBeInTheDocument()
       expect(within(section('Mejeri')).getByText('1 kvar')).toBeInTheDocument()
+      expect(section('Fryst')).toHaveAttribute('data-category-frame')
+      expect(section('Mejeri')).toHaveAttribute('data-category-frame')
       expect(screen.queryByRole('textbox', { name: 'Ny kategori' })).not.toBeInTheDocument()
       expect(removeButton('Fryst')).not.toBeInTheDocument()
     })

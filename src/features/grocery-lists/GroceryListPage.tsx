@@ -266,8 +266,9 @@ function GroceryListView({
                     <section
                       data-catzone={key}
                       data-cat-section={category && !done ? category.id : undefined}
+                      data-category-frame
                       className={cn(
-                        'flex flex-col gap-1 rounded-[24px] transition-colors',
+                        'flex flex-col gap-1 rounded-[24px] border border-border p-2 transition-colors',
                         dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
                       )}
                     >
