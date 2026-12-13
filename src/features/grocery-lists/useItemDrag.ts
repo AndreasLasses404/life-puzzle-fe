@@ -294,7 +294,7 @@ export function useItemDrag({ items, groups, onMove, lock, announce }: Options) 
 
   return {
     drag,
-    /** True while an item is being dragged; the add form steps aside. */
+    /** True while an item is being dragged. */
     dragging: drag !== null,
     handleProps,
     rowDrag,

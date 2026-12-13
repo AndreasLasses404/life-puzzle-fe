@@ -786,20 +786,32 @@ describe('GroceryListPage', () => {
       expect(screen.queryByText(/Lägg till varor inom en kategori/)).not.toBeInTheDocument()
     })
 
-    it('hides the forms and hint during a drag but keeps the draft', async () => {
+    it('keeps the forms and hint in place during item and category drags, and the draft', async () => {
       renderList(
         createFakeHouseholdHub(),
         withCategories([inMejeri('Mjölk'), inMejeri('Ost', { position: 1 })], ['Mejeri', 'Fryst']),
       )
       await screen.findByRole('heading', { name: 'Mejeri' })
       await userEvent.type(form('Fryst'), 'Fis')
+      const stillThere = () => {
+        expect(screen.getByRole('textbox', { name: 'Ny kategori' })).toBeVisible()
+        expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
+        expect(form('Fryst')).toBeVisible()
+        expect(form('Fryst')).toHaveValue('Fis')
+        expect(screen.getByText(/Lägg till varor inom en kategori/)).toBeVisible()
+      }
+
       screen.getByRole('button', { name: 'Flytta Mjölk' }).focus()
       await userEvent.keyboard(' ')
-      expect(screen.queryByRole('textbox', { name: /^Lägg till vara i / })).not.toBeInTheDocument()
-      expect(screen.queryByText(/Lägg till varor inom en kategori/)).not.toBeInTheDocument()
+      stillThere()
       await userEvent.keyboard('{Escape}')
-      expect(form('Fryst')).toHaveValue('Fis')
-      expect(screen.getByText(/Lägg till varor inom en kategori/)).toBeInTheDocument()
+      stillThere()
+
+      screen.getByRole('button', { name: 'Flytta kategorin Mejeri' }).focus()
+      await userEvent.keyboard(' ')
+      stillThere()
+      await userEvent.keyboard('{Escape}')
+      stillThere()
     })
   })
 
@@ -1106,9 +1118,7 @@ describe('GroceryListPage drag and drop', () => {
     handle('Yoghurt').focus()
     await userEvent.keyboard(' ')
     expect(announcement()).toContain('Yoghurt vald, plats 3 av 3 i Mejeri')
-    expect(
-      screen.queryByRole('textbox', { name: 'Lägg till vara i Mejeri' }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
     await userEvent.keyboard('{ArrowUp}')
     expect(announcement()).toBe('Yoghurt, plats 2 av 3 i Mejeri')
     // Nothing is saved or reordered until the drop.
@@ -1322,8 +1332,8 @@ describe('GroceryListPage drag and drop', () => {
       categoryHandle('Fryst').focus()
       await userEvent.keyboard(' ')
       expect(announcement()).toContain('Kategorin Fryst vald, plats 3 av 3')
-      // The add forms and the hint step aside during a category drag too.
-      expect(screen.queryByRole('textbox', { name: /^Lägg till vara i / })).not.toBeInTheDocument()
+      // The add forms stay put during a category drag.
+      expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
       await userEvent.keyboard('{ArrowUp}{ArrowUp}')
       expect(announcement()).toBe('Fryst, plats 1 av 3')
       // The top stops, and nothing moves until the drop.

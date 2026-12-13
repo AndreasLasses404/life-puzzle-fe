@@ -109,8 +109,9 @@ test('drag an item into another category with the pointer', async ({ page }) => 
   const grab = (await handle.boundingBox())!
   await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2)
   await page.mouse.down()
-  // The add form steps aside while dragging.
-  await expect(page.getByRole('textbox', { name: /^Lägg till vara i / })).toHaveCount(0)
+  // The add forms stay where they are while dragging.
+  await expect(page.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Lägg till vara i Frukt & grönt' })).toBeVisible()
 
   // The picked-up row collapses out of its place.
   const milkRow = page.locator('li[data-row="aaaaaaaa-aaaa-4aaa-8aaa-000000000001"]')
@@ -273,8 +274,9 @@ test('drag a category above another one with the pointer', async ({ page }) => {
   const grab = (await handle.boundingBox())!
   await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2)
   await page.mouse.down()
-  // The add forms step aside while dragging, and the ghost shows the category.
-  await expect(page.getByRole('textbox', { name: /^Lägg till vara i / })).toHaveCount(0)
+  // The add forms stay where they are while dragging, and the ghost shows the category.
+  await expect(page.getByRole('textbox', { name: 'Lägg till vara i Fryst' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
   await expect(page.locator('[data-drag-ghost]')).toContainText('Fryst')
   const fruit = page.locator('section[data-catzone="Frukt & grönt"]')
   await settled(fruit)
@@ -298,4 +300,68 @@ test('drag a category above another one with the pointer', async ({ page }) => {
   // The server kept it: a reload shows the new order.
   await page.reload()
   await expect.poll(order).toEqual(['Fryst', 'Frukt & grönt', 'Mejeri'])
+})
+
+test('starting a drag does not move the grabbed handle', async ({ page }) => {
+  const category = (name: string, position: number) => ({
+    id: `cccccccc-cccc-4ccc-8ccc-00000000000${position + 1}`,
+    groceryListId: groceryListIca.id,
+    name,
+    position,
+  })
+  const item = (id: number, name: string, categoryName: string) => ({
+    ...groceryItemMilk,
+    id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(id).padStart(12, '0')}`,
+    name,
+    category: categoryName,
+    position: 0,
+    quantity: null,
+  })
+  await mockApi(page, {
+    groceryLists: [
+      {
+        ...groceryListIcaDetail,
+        // An empty category sits above the ones we grab from.
+        categories: [
+          category('Frukt & grönt', 0),
+          category('Tomt', 1),
+          category('Mejeri', 2),
+          category('Fryst', 3),
+        ],
+        items: [item(1, 'Gurka', 'Frukt & grönt'), item(2, 'Mjölk', 'Mejeri')],
+      },
+    ],
+  })
+  await page.goto(`/hushall/${household.id}/inkopslistor/${groceryListIca.id}`)
+  await expect(page.getByRole('checkbox', { name: 'Mjölk' })).toBeVisible()
+  const hint = page.getByText('Lägg till varor inom en kategori · dra ⠿ för att flytta en vara')
+
+  // An item handle: nothing above the grabbed row may move.
+  const itemHandle = page.getByRole('button', { name: 'Flytta Mjölk' })
+  const itemBefore = (await itemHandle.boundingBox())!
+  await page.mouse.move(itemBefore.x + itemBefore.width / 2, itemBefore.y + itemBefore.height / 2)
+  await page.mouse.down()
+  await expect(page.locator('[data-drag-ghost]')).toBeVisible()
+  await settled(itemHandle)
+  expect(Math.abs((await itemHandle.boundingBox())!.y - itemBefore.y)).toBeLessThanOrEqual(1)
+  await expect(hint).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Ny kategori' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Lägg till vara i / })).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.locator('[data-drag-ghost]')).toHaveCount(0)
+
+  // A category handle, below other categories.
+  const catHandle = page.getByRole('button', { name: 'Flytta kategorin Fryst' })
+  await settled(catHandle)
+  const catBefore = (await catHandle.boundingBox())!
+  await page.mouse.move(catBefore.x + catBefore.width / 2, catBefore.y + catBefore.height / 2)
+  await page.mouse.down()
+  await expect(page.locator('[data-drag-ghost]')).toBeVisible()
+  await settled(catHandle)
+  expect(Math.abs((await catHandle.boundingBox())!.y - catBefore.y)).toBeLessThanOrEqual(1)
+  await expect(hint).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Lägg till vara i / })).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
 })

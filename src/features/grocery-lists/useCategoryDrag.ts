@@ -247,7 +247,7 @@ export function useCategoryDrag({ categories, onReorder, lock, announce }: Optio
 
   return {
     drag,
-    /** True while a category is being dragged; the add forms step aside. */
+    /** True while a category is being dragged. */
     dragging: drag !== null,
     handleProps,
     sectionDrag,

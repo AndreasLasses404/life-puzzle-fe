@@ -105,7 +105,6 @@ function GroceryListView({
     lock,
     announce: setAnnouncement,
   })
-  const dragging = dnd.dragging || catDnd.dragging
   const justDropped = () => dnd.justDropped() || catDnd.justDropped()
 
   useEffect(() => {
@@ -214,8 +213,7 @@ function GroceryListView({
         </p>
       ) : null}
       {!done && (
-        // Hidden, not unmounted, during a drag so a half-typed name survives it.
-        <div hidden={dragging} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <AddCategoryForm existing={categories} onAdd={(name) => addCategory.mutate(name)} />
         </div>
       )}
@@ -225,7 +223,7 @@ function GroceryListView({
           till varor i den.
         </p>
       )}
-      {!done && categories.length > 0 && !dragging && (
+      {!done && categories.length > 0 && (
         <p className="px-1 text-sm text-muted-foreground">
           Lägg till varor inom en kategori · dra ⠿ för att flytta en vara
         </p>
@@ -310,7 +308,16 @@ function GroceryListView({
                         )}
                       </div>
                       {showCard && (
-                        <div className="rounded-[20px] bg-card px-3">
+                        <div
+                          className={cn(
+                            'rounded-[20px] bg-card px-3',
+                            // An empty category's closed 0-px card would add a section gap, so
+                            // the layout would shift when a drag starts: take the gap back.
+                            group.items.length === 0 &&
+                              !itemEnd &&
+                              '-mb-1 transition-[margin] duration-[180ms] motion-reduce:transition-none',
+                          )}
+                        >
                           {group.items.length > 0 && (
                             <ul aria-labelledby={headingId} className="divide-y divide-secondary">
                               {group.items.map(renderRow)}
@@ -322,13 +329,11 @@ function GroceryListView({
                         </div>
                       )}
                       {!done && name !== null && (
-                        // Hidden, not unmounted, during a drag so a half-typed name survives it.
                         <CategoryAddItemForm
                           householdId={householdId}
                           listId={listId}
                           category={name}
                           existingNames={all.map((i) => i.name)}
-                          hidden={dragging}
                         />
                       )}
                     </section>
