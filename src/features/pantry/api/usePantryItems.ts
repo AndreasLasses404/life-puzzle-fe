@@ -34,6 +34,26 @@ export function usePantryItems(householdId: string) {
   })
 }
 
+/** Items running low, with how many there are in all. Fetched only while `enabled`. */
+export function useLowStockItems(householdId: string, { enabled = true } = {}) {
+  const api = useApi()
+  return useQuery({
+    enabled,
+    queryKey: pantryKeys.lowStock(householdId),
+    queryFn: async (): Promise<{ items: PantryItemResponse[]; totalCount: number }> => {
+      const { items, totalCount } = unwrap(
+        await api.GET('/api/households/{householdId}/pantry-items', {
+          params: {
+            path: { householdId },
+            query: { lowStock: true, page: 1, pageSize: PAGE_SIZE },
+          },
+        }),
+      )
+      return { items, totalCount }
+    },
+  })
+}
+
 /** Items that are expiring soon or running low, with how many there are in all. */
 export function useNeedsAttention(householdId: string) {
   const api = useApi()

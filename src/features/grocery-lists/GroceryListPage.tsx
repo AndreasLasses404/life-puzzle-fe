@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { ApiError } from '@/shared/api/apiError'
@@ -19,7 +19,7 @@ import {
   useUpdateGroceryItem,
 } from './api/useGroceryItemMutations'
 import { useMembers } from '@/features/members/api/useMembers'
-import { useSetGroceryListShopper } from './api/useGroceryListMutations'
+import { useCreateGroceryList, useSetGroceryListShopper } from './api/useGroceryListMutations'
 import {
   useAddGroceryCategory,
   useRemoveGroceryCategory,
@@ -72,6 +72,8 @@ function GroceryListView({
   const move = useMoveGroceryItem(householdId, listId)
   const clearChecked = useClearCheckedItems(householdId, listId)
   const setShopper = useSetGroceryListShopper(householdId, listId)
+  const createFromDone = useCreateGroceryList(householdId)
+  const navigate = useNavigate()
   const addCategory = useAddGroceryCategory(householdId, listId)
   const removeCategory = useRemoveGroceryCategory(householdId, listId)
   const reorderCategories = useReorderGroceryCategories(householdId, listId)
@@ -174,7 +176,26 @@ function GroceryListView({
         </div>
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{subtitle}</p>
-          {!done && (
+          {done ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={createFromDone.isPending}
+              onClick={() =>
+                createFromDone.mutate(
+                  { name: list.name, copyFromListId: list.id },
+                  {
+                    onSuccess: (created) =>
+                      void navigate(paths.groceryList(householdId, created.id)),
+                    onError: () => toast.error('Kunde inte skapa en ny lista.'),
+                  },
+                )
+              }
+            >
+              Använd som ny lista
+            </Button>
+          ) : (
             <Button
               type="button"
               size="sm"

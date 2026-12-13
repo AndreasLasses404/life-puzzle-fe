@@ -40,7 +40,7 @@ test('create a list, add, tick and clear items', async ({ page }) => {
   await page.getByRole('link', { name: 'Skapa lista' }).click()
   const sheet = page.getByRole('dialog', { name: 'Ny lista' })
   await sheet.getByLabel('Namn').fill('ICA')
-  await sheet.getByRole('button', { name: 'Spara' }).click()
+  await sheet.getByRole('button', { name: 'Skapa lista' }).click()
   await expect(page).toHaveURL(new RegExp(`/hushall/${household.id}/inkopslistor/[0-9a-f-]+$`))
   await expect(page.getByRole('heading', { level: 1, name: 'ICA' })).toBeVisible()
 

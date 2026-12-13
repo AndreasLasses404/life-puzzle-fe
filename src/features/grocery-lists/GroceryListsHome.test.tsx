@@ -18,6 +18,7 @@ import {
 } from '@/test/msw/fixtures'
 import { mockGroceryData } from '@/test/msw/groceryHandlers'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
+import { mockPantryData } from '@/test/msw/pantryHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { GroceryListsHome } from './GroceryListsHome'
@@ -71,6 +72,7 @@ describe('GroceryListsHome', () => {
   beforeEach(() => {
     localStorage.clear()
     mockHouseholdData()
+    mockPantryData()
   })
 
   it('stays on the overview and never redirects to a list', async () => {
@@ -151,8 +153,11 @@ describe('GroceryListsHome', () => {
     expect(screen.queryByRole('heading', { name: 'Tidigare listor' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Skapa lista' }))
     const dialog = await screen.findByRole('dialog', { name: 'Ny lista' })
-    await userEvent.type(within(dialog).getByLabelText('Namn'), 'ICA')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+    const name = within(dialog).getByLabelText('Namn')
+    expect(name).toHaveValue('Veckohandling')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'ICA')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Skapa lista' }))
     expect(await screen.findByText(`list ${store[0].id}`)).toBeInTheDocument()
     expect(store.map((l) => l.name)).toEqual(['ICA'])
     expect(screen.queryByRole('dialog', { name: 'Ny lista' })).not.toBeInTheDocument()
