@@ -1456,4 +1456,60 @@ describe('GroceryListPage drag and drop', () => {
       expect(screen.queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
     })
   })
+
+  describe('Använd som ny lista', () => {
+    const doneIca: GroceryListDetailResponse = {
+      ...groceryListIcaDetail,
+      status: 'Done',
+      completedAtUtc: '2026-12-05T12:00:00Z',
+      completedByMemberId: ids.anna,
+    }
+    const useAsNew = () => screen.queryByRole('button', { name: 'Använd som ny lista' })
+
+    it('is not shown on an active list', async () => {
+      renderList()
+      await screen.findByRole('heading', { level: 1, name: 'ICA' })
+      expect(useAsNew()).not.toBeInTheDocument()
+    })
+
+    it('copies a done list into a new one with the same name and opens it', async () => {
+      const { store } = renderList(createFakeHouseholdHub(), doneIca)
+      const bodies: unknown[] = []
+      server.events.on('request:start', async ({ request }) => {
+        if (request.method === 'POST') bodies.push(await request.clone().json())
+      })
+      try {
+        await userEvent.click(await screen.findByRole('button', { name: 'Använd som ny lista' }))
+        await waitFor(() => expect(store).toHaveLength(3))
+        expect(bodies).toEqual([{ name: 'ICA', copyFromListId: ids.groceryListIca }])
+        const created = store.find((l) => l.id !== ids.groceryListIca && l.name === 'ICA')!
+        expect(created.status).toBe('Active')
+        expect(created.items.map((i) => [i.name, i.isChecked])).toEqual([
+          ['Mjölk', false],
+          ['Bröd', false],
+        ])
+        await waitFor(() =>
+          expect(screen.getByRole('heading', { level: 1, name: 'ICA' })).toBeInTheDocument(),
+        )
+        // On the new, active list: no copy button any more, but the shopper button.
+        await waitFor(() => expect(useAsNew()).not.toBeInTheDocument())
+        expect(screen.getByRole('button', { name: 'Jag handlar' })).toBeInTheDocument()
+      } finally {
+        server.events.removeAllListeners()
+      }
+    })
+
+    it('shows a toast and stays on the page when it fails', async () => {
+      renderList(createFakeHouseholdHub(), doneIca)
+      server.use(
+        http.post(`${API_BASE_URL}/api/households/${ids.household}/grocery-lists`, () =>
+          HttpResponse.json({ status: 500 }, { status: 500 }),
+        ),
+      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Använd som ny lista' }))
+      expect(await screen.findByText('Kunde inte skapa en ny lista.')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'ICA' })).toBeInTheDocument()
+      expect(useAsNew()).toBeInTheDocument()
+    })
+  })
 })

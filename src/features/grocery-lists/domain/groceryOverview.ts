@@ -58,6 +58,16 @@ export function doneListsByMonth<T extends ListLike>(lists: readonly T[]): Month
   return groups
 }
 
+/** The most recently completed list (as `doneListsByMonth` orders them), or undefined. */
+export function lastDoneList<T extends ListLike>(lists: readonly T[]): T | undefined {
+  return lists
+    .filter(isDone)
+    .reduce<T | undefined>(
+      (best, list) => (!best || time(completedIso(list)) > time(completedIso(best)) ? list : best),
+      undefined,
+    )
+}
+
 /** 0 to 1; 0 for an empty list. */
 export function progressFraction(checkedItemCount: number, itemCount: number): number {
   return itemCount <= 0 ? 0 : Math.min(1, checkedItemCount / itemCount)

@@ -8,22 +8,54 @@ import { groceryListKeys } from './groceryListKeys'
 
 type Lists = GroceryListResponse[] | undefined
 
+export interface CreateGroceryListInput {
+  name: string
+  /** Copies this list's items and categories (unticked) into the new list. */
+  copyFromListId?: string
+}
+
+/** Takes a name, or a name with the list to copy from. */
 export function useCreateGroceryList(householdId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
     meta: { silent: true },
-    mutationFn: async (name: string) =>
-      unwrap(
+    mutationFn: async (input: string | CreateGroceryListInput) => {
+      const { name, copyFromListId } = typeof input === 'string' ? { name: input } : input
+      return unwrap(
         await api.POST('/api/households/{householdId}/grocery-lists', {
           params: { path: { householdId } },
-          body: { name },
+          body: copyFromListId ? { name, copyFromListId } : { name },
         }),
-      ),
+      )
+    },
     onSuccess: (list) => {
       queryClient.setQueryData<Lists>(groceryListKeys.lists(householdId), (lists) =>
         upsertList(lists, list),
       )
+    },
+  })
+}
+
+/**
+ * Adds the household's low-stock pantry items to the list. The lists and the list detail are
+ * refetched, since the import changes both.
+ */
+export function useImportLowStockItems(householdId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (listId: string) =>
+      unwrap(
+        await api.POST(
+          '/api/households/{householdId}/grocery-lists/{groceryListId}/low-stock-imports',
+          { params: { path: { householdId, groceryListId: listId } } },
+        ),
+      ),
+    onSuccess: (_result, listId) => {
+      void queryClient.invalidateQueries({ queryKey: groceryListKeys.lists(householdId) })
+      void queryClient.invalidateQueries({ queryKey: groceryListKeys.detail(householdId, listId) })
     },
   })
 }

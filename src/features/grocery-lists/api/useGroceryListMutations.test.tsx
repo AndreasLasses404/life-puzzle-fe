@@ -17,6 +17,7 @@ import {
   useCompleteGroceryList,
   useCreateGroceryList,
   useDeleteGroceryList,
+  useImportLowStockItems,
   useRenameGroceryList,
   useSetGroceryListShopper,
 } from './useGroceryListMutations'
@@ -51,6 +52,57 @@ describe('list mutations', () => {
       'ICA',
       'Systemet',
     ])
+  })
+
+  it('create sends copyFromListId when given, and only the name otherwise', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post(base, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ ...groceryListIca, id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2' })
+      }),
+    )
+    const { wrapper } = setup()
+    const { result } = renderHook(() => useCreateGroceryList(ids.household), { wrapper })
+    await act(() =>
+      result.current.mutateAsync({ name: 'Kopia', copyFromListId: ids.groceryListSystemet }),
+    )
+    await act(() => result.current.mutateAsync({ name: 'Tom' }))
+    expect(bodies).toEqual([
+      { name: 'Kopia', copyFromListId: ids.groceryListSystemet },
+      { name: 'Tom' },
+    ])
+  })
+
+  it('import low-stock posts without a body and refreshes the list and its detail', async () => {
+    let called = 0
+    server.use(
+      http.post(`${base}/${ids.groceryListIca}/low-stock-imports`, () => {
+        called += 1
+        return HttpResponse.json({ addedItems: [] })
+      }),
+    )
+    const { queryClient, wrapper } = setup()
+    const { result } = renderHook(() => useImportLowStockItems(ids.household), { wrapper })
+    act(() => result.current.mutate(ids.groceryListIca))
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(called).toBe(1)
+    expect(result.current.data).toEqual({ addedItems: [] })
+    expect(queryClient.getQueryState(listsKey)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true)
+  })
+
+  it('import low-stock fails without touching the cache', async () => {
+    server.use(
+      http.post(`${base}/${ids.groceryListIca}/low-stock-imports`, () =>
+        HttpResponse.json({ status: 404, errorCode: 'GroceryList.NotFound' }, { status: 404 }),
+      ),
+    )
+    const { queryClient, wrapper } = setup()
+    const { result } = renderHook(() => useImportLowStockItems(ids.household), { wrapper })
+    act(() => result.current.mutate(ids.groceryListIca))
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(queryClient.getQueryState(listsKey)?.isInvalidated).toBe(false)
   })
 
   it('rename updates lists and detail', async () => {

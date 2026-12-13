@@ -5,6 +5,7 @@ import {
   doneListsByMonth,
   formatListDate,
   formatMonthHeading,
+  lastDoneList,
   progressFraction,
   shopperText,
 } from './groceryOverview'
@@ -51,6 +52,20 @@ describe('groceryOverview', () => {
       ['December 2026', ['dec2', 'dec1']],
       ['November 2026', ['nov']],
     ])
+  })
+
+  it('finds the most recently completed list, falling back to creation', () => {
+    expect(lastDoneList([list('a', '2026-12-01T12:00:00Z')])).toBeUndefined()
+    expect(lastDoneList([])).toBeUndefined()
+    const lists = [
+      done('old', '2026-11-10T12:00:00Z'),
+      list('active', '2026-12-09T12:00:00Z'),
+      done('new', '2026-12-08T12:00:00Z'),
+      // No completion date: created 2026-12-07.
+      list('legacy', '2026-12-07T12:00:00Z', { status: 'Done' }),
+    ]
+    expect(lastDoneList(lists)?.id).toBe('new')
+    expect(lastDoneList(lists.filter((l) => l.id !== 'new'))?.id).toBe('legacy')
   })
 
   it('computes progress, 0 for an empty list', () => {

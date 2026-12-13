@@ -8,6 +8,8 @@ export const pantryKeys = {
   /** Items that are expiring soon or running low (Home's "Behöver åtgärd" card). */
   needsAttention: (householdId: string) =>
     [...pantryKeys.all(householdId), 'needs-attention'] as const,
+  /** Items running low (the "Skafferiförslag" start of a new grocery list). */
+  lowStock: (householdId: string) => [...pantryKeys.all(householdId), 'low-stock'] as const,
   /** Mutation key of every item change; used to tell whether an item has one pending. */
   itemMutations: (householdId: string) =>
     [...pantryKeys.all(householdId), 'item-mutation'] as const,

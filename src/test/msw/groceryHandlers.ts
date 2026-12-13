@@ -71,13 +71,31 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       ),
     ),
     http.post(base, async ({ request }) => {
-      const { name } = (await request.json()) as { name: string }
+      const { name, copyFromListId } = (await request.json()) as {
+        name: string
+        copyFromListId?: string | null
+      }
+      const source = copyFromListId ? find(copyFromListId) : undefined
+      if (copyFromListId && !source) return notFound('GroceryList.NotFound')
+      const id = nextId()
       const list: GroceryListDetailResponse = {
-        id: nextId(),
+        id,
         householdId: ids.household,
         name,
-        categories: [],
-        items: [],
+        // Like the backend: the source's categories and items, unticked.
+        categories: (source?.categories ?? []).map((c) => ({
+          ...c,
+          id: nextId(),
+          groceryListId: id,
+        })),
+        items: (source?.items ?? []).map((i) => ({
+          ...i,
+          id: nextId(),
+          groceryListId: id,
+          isChecked: false,
+          createdAtUtc: now(),
+          updatedAtUtc: null,
+        })),
         createdAtUtc: now(),
         updatedAtUtc: null,
         status: 'Active',
