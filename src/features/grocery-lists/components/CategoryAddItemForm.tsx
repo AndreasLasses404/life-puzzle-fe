@@ -17,7 +17,6 @@ export function CategoryAddItemForm({
   listId,
   category,
   existingNames,
-  hidden,
 }: {
   householdId: string
   listId: string
@@ -25,8 +24,6 @@ export function CategoryAddItemForm({
   category: string
   /** Names of all items in the category, ticked ones included. */
   existingNames: readonly string[]
-  /** Hidden, not unmounted, so a half-typed name survives (e.g. during a drag). */
-  hidden?: boolean
 }) {
   const add = useAddGroceryItem(householdId, listId)
   const inputId = useId()
@@ -61,7 +58,6 @@ export function CategoryAddItemForm({
 
   return (
     <form
-      hidden={hidden}
       noValidate
       className="flex flex-col gap-1 px-1"
       onSubmit={(e) => {
