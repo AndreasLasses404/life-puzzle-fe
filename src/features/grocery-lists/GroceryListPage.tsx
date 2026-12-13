@@ -387,7 +387,14 @@ function GroceryListView({
         <DragGhost name={dnd.ghost.name} category={dnd.ghost.label} origin={dnd.ghost.origin} />
       )}
       {catDnd.ghost && (
-        <DragGhost name={catDnd.ghost.name} category={null} origin={catDnd.ghost.origin} />
+        <DragGhost
+          name={catDnd.ghost.name}
+          category={null}
+          origin={catDnd.ghost.origin}
+          items={(groups.find((g) => g.category === catDnd.ghost?.name)?.items ?? []).map(
+            (item) => item.name,
+          )}
+        />
       )}
       {!done && (
         <>

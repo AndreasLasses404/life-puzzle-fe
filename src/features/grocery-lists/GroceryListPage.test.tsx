@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1323,6 +1323,93 @@ describe('GroceryListPage drag and drop', () => {
       ])
       expect(headings()).toEqual(['Mejeri', 'Frukt & grönt', 'Fryst', 'Utan kategori'])
       expect(categoryHandle('Mejeri')).toHaveStyle({ touchAction: 'none' })
+    })
+
+    describe('floating copy', () => {
+      const ghost = () => document.querySelector<HTMLElement>('[data-drag-ghost]')
+      const rowTexts = (element: HTMLElement) =>
+        [...element.querySelectorAll('li')].map((li) => li.textContent)
+
+      it('a pointer drag of a category shows its header and unchecked items, faded downward', async () => {
+        renderList(
+          createFakeHouseholdHub(),
+          withItems([
+            dnd('Mjölk', 'Mejeri', 0),
+            dnd('Ost', 'Mejeri', 1),
+            dnd('Smör', 'Mejeri', 2, { isChecked: true }),
+            dnd('Yoghurt', 'Mejeri', 3),
+            dnd('Gurka', 'Frukt & grönt', 0),
+          ]),
+        )
+        await screen.findByRole('heading', { name: 'Frukt & grönt' })
+        expect(ghost()).toBeNull()
+        fireEvent.pointerDown(categoryHandle('Mejeri'), {
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: 0,
+          clientX: 40,
+          clientY: 100,
+        })
+        const element = await waitFor(() => {
+          const found = ghost()
+          expect(found).not.toBeNull()
+          return found as HTMLElement
+        })
+        expect(element).toHaveAttribute('aria-hidden', 'true')
+        expect(element).toHaveClass('pointer-events-none')
+        expect(element.style.transform).toMatch(/^translate\(/)
+        expect(element.style.maskImage).toBe('')
+        expect(element).toHaveTextContent('Mejeri')
+        expect(rowTexts(element)).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+        const inner = element.firstElementChild as HTMLElement
+        // jsdom normalises the gradient (drops "to bottom" and the unit of the 0).
+        const fade = /^linear-gradient\(.*black 48px, transparent 208px\)$/
+        expect(inner.style.maskImage).toMatch(fade)
+        expect(inner.style.getPropertyValue('-webkit-mask-image')).toMatch(fade)
+      })
+
+      it('shows only the first 5 items, and just the header for an empty category', async () => {
+        const many = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => dnd(n, 'Mejeri', i))
+        renderList(createFakeHouseholdHub(), withItems(many, ['Fryst']))
+        await screen.findByRole('heading', { name: 'Fryst' })
+        fireEvent.pointerDown(categoryHandle('Mejeri'), { pointerId: 1, clientX: 1, clientY: 1 })
+        await waitFor(() => expect(ghost()).not.toBeNull())
+        expect(rowTexts(ghost()!)).toEqual(['A', 'B', 'C', 'D', 'E'])
+        fireEvent.pointerCancel(categoryHandle('Mejeri'), { pointerId: 1 })
+        await waitFor(() => expect(ghost()).toBeNull())
+        fireEvent.pointerDown(categoryHandle('Fryst'), { pointerId: 1, clientX: 1, clientY: 1 })
+        await waitFor(() => expect(ghost()).not.toBeNull())
+        expect(ghost()).toHaveTextContent('Fryst')
+        expect(rowTexts(ghost()!)).toEqual([])
+        expect((ghost()!.firstElementChild as HTMLElement).style.maskImage).toMatch(
+          /black 48px, transparent 208px\)$/,
+        )
+      })
+
+      it('an item drag keeps the single row, with the target label and no fade', async () => {
+        renderList(createFakeHouseholdHub(), withItems(dairy()))
+        await screen.findByRole('list', { name: 'Mejeri' })
+        fireEvent.pointerDown(handle('Mjölk'), { pointerId: 1, clientX: 5, clientY: 5 })
+        await waitFor(() => expect(ghost()).not.toBeNull())
+        const element = ghost()!
+        expect(element).toHaveTextContent('Mjölk')
+        expect(element).toHaveTextContent('→ Mejeri')
+        expect(rowTexts(element)).toEqual([])
+        expect(element.querySelectorAll('li')).toHaveLength(0)
+        expect(element.style.maskImage).toBe('')
+        const inner = element.firstElementChild as HTMLElement
+        expect(inner.style.maskImage).toBe('')
+        expect(inner.style.getPropertyValue('-webkit-mask-image')).toBe('')
+      })
+
+      it('a keyboard drag of a category has no floating copy', async () => {
+        renderList(createFakeHouseholdHub(), threeCategories())
+        await screen.findByRole('heading', { name: 'Fryst' })
+        categoryHandle('Mejeri').focus()
+        await userEvent.keyboard(' ')
+        expect(announcement()).toContain('Kategorin Mejeri vald')
+        expect(ghost()).toBeNull()
+      })
     })
 
     it('keyboard: moves a category up, announces, and sends all ids in the new order', async () => {
