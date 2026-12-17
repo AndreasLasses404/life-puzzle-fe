@@ -114,9 +114,12 @@ test('drag an item into another category with the pointer', async ({ page }) => 
   await expect(page.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Lägg till vara i Frukt & grönt' })).toBeVisible()
 
-  // The picked-up row collapses out of its place.
+  // The picked-up row stays in place and full height, dimmed, with no gap open, until the target
+  // moves away from its own place.
   const milkRow = page.locator('li[data-row="aaaaaaaa-aaaa-4aaa-8aaa-000000000001"]')
-  await expect.poll(async () => (await milkRow.boundingBox())?.height ?? Number.NaN).toBeLessThan(1)
+  await expect(milkRow).toHaveClass(/opacity-40/)
+  await expect(page.locator('[data-drop-placeholder]')).toHaveCount(0)
+  expect((await milkRow.boundingBox())!.height).toBeGreaterThan(1)
 
   // Over the heading of Frukt & grönt: the category is highlighted and a placeholder opens in it,
   // in the first place.
@@ -124,6 +127,8 @@ test('drag an item into another category with the pointer', async ({ page }) => 
   const placeholder = page.locator('[data-drop-placeholder="item"]')
   const heading = (await page.getByRole('heading', { name: 'Frukt & grönt' }).boundingBox())!
   await page.mouse.move(heading.x + 40, heading.y + heading.height / 2, { steps: 5 })
+  // The row now collapses out of its place.
+  await expect.poll(async () => (await milkRow.boundingBox())?.height ?? Number.NaN).toBeLessThan(1)
   await expect(fruit.locator('[data-drop-placeholder]')).toHaveCount(1)
   await expect(fruit.locator('[data-drop-placeholder]')).toBeVisible()
   await expect(placeholder).toHaveCount(1)

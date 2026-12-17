@@ -250,8 +250,9 @@ function GroceryListView({
               {name === null && catDnd.endGap && (
                 <DropGap kind="category" open label={catDnd.placeholderName} />
               )}
-              {/* A category collapses out of its place while it is dragged (the height of the
-                  grid track animates to 0); the gap above the category it lands before opens. */}
+              {/* A dragged category stays dimmed while its slot is its own; once the slot differs
+                  it collapses out of its place (the height of the grid track animates to 0) and
+                  the gap above the category it lands before opens. */}
               <div
                 className={cn(
                   'grid grid-rows-[1fr] transition-[grid-template-rows] duration-[180ms] ease-out motion-reduce:transition-none',
@@ -274,6 +275,7 @@ function GroceryListView({
                       data-category-frame
                       className={cn(
                         'flex flex-col gap-1 rounded-[24px] border border-border p-2 transition-colors',
+                        catDrag?.lifted && 'opacity-40',
                         dnd.targetGroup === key && 'bg-primary/10 ring-2 ring-primary/40',
                       )}
                     >

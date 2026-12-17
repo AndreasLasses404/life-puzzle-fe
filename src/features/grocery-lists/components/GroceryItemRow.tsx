@@ -29,14 +29,15 @@ export function GroceryItemRow({ item, onToggle, onOpen, readOnly = false, drag 
     </>
   )
   return (
-    // The dragged row collapses (its height animates to 0 through the grid track) instead of
-    // staying in place: the gap at the landing place takes its room. It stays mounted, for the
-    // handle holds the pointer.
+    // While the target is its own place the dragged row stays as it is, dimmed. Once the target
+    // moves away it collapses (its height animates to 0 through the grid track) and the gap at the
+    // landing place takes its room. It stays mounted, for the handle holds the pointer.
     <li
       data-row={drag ? item.id : undefined}
       className={cn(
         'grid grid-rows-[1fr] transition-[grid-template-rows] duration-[180ms] ease-out motion-reduce:transition-none',
         state?.dragged && 'grid-rows-[0fr] border-b-0',
+        state?.lifted && 'opacity-40',
         state?.landed && 'animate-in fade-in-60 zoom-in-95 motion-reduce:animate-none',
       )}
     >
