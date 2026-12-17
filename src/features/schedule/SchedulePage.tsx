@@ -4,14 +4,15 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { useMembers } from '@/features/members/api/useMembers'
 import { memberNameMap } from '@/features/members/memberNames'
-import { formatLocalDate, isSameDay, weekDays } from '@/shared/domain/localDateTime'
+import { formatLocalDate, isSameDay, weekDays, weekRange } from '@/shared/domain/localDateTime'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { useWeekOccurrences } from './api/useScheduleOccurrences'
+import { useScheduleOccurrences } from './api/useScheduleOccurrences'
 import { EventSheet, type EventSheetTarget } from './components/EventSheet'
 import { MemberFilterChips } from './components/MemberFilterChips'
+import { MonthGrid } from './components/MonthGrid'
 import { OccurrenceList } from './components/OccurrenceList'
 import { memberColorMap } from './domain/memberColors'
 import { filterByMembers, occurrencesOnDay } from './domain/occurrences'
@@ -20,6 +21,8 @@ import {
   VIEW_PARAM,
   formatDayHeading,
   formatRangeTitle,
+  monthGridDays,
+  monthGridRange,
   parseDateParam,
   parseView,
   stepDate,
@@ -29,6 +32,7 @@ import {
 const views: { view: ScheduleView; label: string }[] = [
   { view: 'vecka', label: 'Vecka' },
   { view: 'dag', label: 'Dag' },
+  { view: 'manad', label: 'Månad' },
 ]
 
 /** The household's schedule: a Monday–Sunday agenda or a single day, with member filters. */
@@ -48,8 +52,10 @@ export function SchedulePage() {
   // Ignore selected members that no longer exist.
   const activeMembers = selectedMembers.filter((id) => memberNames.has(id))
 
-  // The day view reads the same week query as the week view.
-  const occurrences = useWeekOccurrences(householdId, date)
+  // One query, picked by view: the month grid in the month view, else the week (the day view
+  // reads the same week query as the week view).
+  const range = view === 'manad' ? monthGridRange(date) : weekRange(date)
+  const occurrences = useScheduleOccurrences(householdId, range.from, range.to)
   const visible = filterByMembers(occurrences.data ?? [], activeMembers)
   const days = view === 'vecka' ? weekDays(date) : [date]
 
@@ -65,7 +71,7 @@ export function SchedulePage() {
     )
   }
 
-  const unit = view === 'vecka' ? 'vecka' : 'dag'
+  const unit = view === 'vecka' ? 'vecka' : view === 'manad' ? 'månad' : 'dag'
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-start justify-between gap-3">
@@ -137,6 +143,22 @@ export function SchedulePage() {
         </div>
       ) : occurrences.isError && !occurrences.data ? (
         <ErrorRetry error={occurrences.error} onRetry={() => void occurrences.refetch()} />
+      ) : view === 'manad' ? (
+        <div className="flex flex-col gap-3">
+          <MonthGrid
+            days={monthGridDays(date)}
+            selected={date}
+            today={today}
+            occurrences={visible}
+            members={memberList}
+            colors={colors}
+            onSelectDay={(day) => go(day, 'dag')}
+          />
+          <p className="text-xs text-muted-foreground">
+            Prickarna visar vem som har planer · stapeln betyder en plan för alla · tryck på en dag
+            för att öppna den
+          </p>
+        </div>
       ) : (
         <div className="flex flex-col gap-4">
           {days.map((day) => (

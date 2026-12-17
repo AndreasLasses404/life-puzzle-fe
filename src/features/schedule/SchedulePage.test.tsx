@@ -156,6 +156,172 @@ describe('SchedulePage', () => {
     })
   })
 
+  describe('month view', () => {
+    const cell = (name: RegExp | string) => screen.findByRole('button', { name })
+    const dots = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[data-dot]')).map((d) => d.getAttribute('data-dot'))
+
+    it('has three view buttons in the order Vecka, Dag, Månad, and Månad switches the view', async () => {
+      mockScheduleData()
+      await openSchedule()
+      const group = screen.getByRole('group', { name: 'Vy' })
+      expect(
+        within(group)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['Vecka', 'Dag', 'Månad'])
+      await userEvent.click(within(group).getByRole('button', { name: 'Månad' }))
+      expect(
+        await within(group).findByRole('button', { name: 'Månad', pressed: true }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('december 2026')).toBeInTheDocument()
+      expect(await cell('onsdag 9 december, inga planer')).toBeInTheDocument()
+    })
+
+    it('shows the weekday header, 5 weeks for December 2026 and the legend', async () => {
+      mockScheduleData()
+      await openSchedule('?vy=manad')
+      await cell(/onsdag 9 december/)
+      for (const label of ['Mån', 'Tis', 'Ons', 'Tors', 'Fre', 'Lör', 'Sön']) {
+        expect(screen.getByText(label)).toBeInTheDocument()
+      }
+      const cells = document.querySelectorAll('button[data-date]')
+      expect(cells).toHaveLength(35)
+      expect(cells[0].getAttribute('data-date')).toBe('2026-11-30')
+      expect(cells[34].getAttribute('data-date')).toBe('2027-01-03')
+      expect(
+        screen.getByText(
+          'Prickarna visar vem som har planer · stapeln betyder en plan för alla · tryck på en dag för att öppna den',
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('requests the whole grid, first to last day, in one query', async () => {
+      const { listRequests } = mockScheduleData(allEvents)
+      await openSchedule('?vy=manad')
+      await cell(/onsdag 9 december, 4 planer/)
+      expect(listRequests).toHaveLength(1)
+      expect(listRequests[0].searchParams.get('from')).toBe('2026-11-30')
+      expect(listRequests[0].searchParams.get('to')).toBe('2027-01-03')
+    })
+
+    it('shows a dot per member with plans, in member order, and a bar for household-wide plans', async () => {
+      useThreeMembers()
+      mockScheduleData(allEvents)
+      await openSchedule('?vy=manad')
+      const wednesday = await cell('onsdag 9 december, 4 planer')
+      expect(dots(wednesday)).toEqual([ids.erik, ids.anna, ids.mio])
+      const [erik, anna, mio] = Array.from(wednesday.querySelectorAll('[data-dot]'))
+      expect(erik).toHaveClass('bg-member-1')
+      expect(anna).toHaveClass('bg-member-2')
+      expect(mio).toHaveClass('bg-member-3')
+      expect(wednesday.querySelector('[data-bar]')).not.toBeNull()
+
+      const monday = await cell('måndag 7 december, 1 plan')
+      expect(dots(monday)).toEqual([ids.mio])
+      expect(monday.querySelector('[data-bar]')).toBeNull()
+
+      const tuesday = await cell('tisdag 8 december, inga planer')
+      expect(dots(tuesday)).toEqual([])
+      expect(tuesday.querySelector('[data-bar]')).toBeNull()
+      // The all-day event ends at midnight and does not spill onto Thursday.
+      expect(await cell('torsdag 10 december, inga planer')).toBeInTheDocument()
+    })
+
+    it('shows no dot for a member that is not in the household', async () => {
+      useThreeMembers()
+      mockScheduleData([
+        { ...scheduleEvents.dentist, memberId: '99999999-9999-4999-8999-999999999999' },
+      ])
+      await openSchedule('?vy=manad')
+      const wednesday = await cell('onsdag 9 december, 1 plan')
+      expect(dots(wednesday)).toEqual([])
+      expect(wednesday.querySelector('[data-bar]')).toBeNull()
+    })
+
+    it('applies the member filter to dots, counts and bar without a new request', async () => {
+      useThreeMembers()
+      const { listRequests } = mockScheduleData(allEvents)
+      await openSchedule('?vy=manad')
+      await cell('onsdag 9 december, 4 planer')
+      await userEvent.click(screen.getByRole('button', { name: 'Erik' }))
+      const wednesday = await cell('onsdag 9 december, 2 planer')
+      expect(dots(wednesday)).toEqual([ids.erik])
+      expect(wednesday.querySelector('[data-bar]')).not.toBeNull()
+      expect(await cell('måndag 7 december, inga planer')).toBeInTheDocument()
+      expect(listRequests).toHaveLength(1)
+    })
+
+    it('marks today, the selected day and days outside the month', async () => {
+      mockScheduleData()
+      await openSchedule('?datum=2026-12-15&vy=manad')
+      const todayCell = await cell(/onsdag 9 december/)
+      expect(todayCell.firstElementChild).toHaveClass('bg-primary')
+      expect(todayCell).not.toHaveClass('bg-accent')
+      expect(await cell(/tisdag 15 december/)).toHaveClass('bg-accent')
+      expect(await cell(/måndag 30 november/)).toHaveClass('text-muted-foreground')
+      expect(await cell(/söndag 3 januari/)).toHaveClass('text-muted-foreground')
+      expect(todayCell).not.toHaveClass('text-muted-foreground')
+    })
+
+    it('opens a tapped day in the day view', async () => {
+      mockScheduleData(allEvents)
+      await openSchedule('?vy=manad')
+      await userEvent.click(await cell('onsdag 9 december, 4 planer'))
+      expect(await screen.findByText('onsdag 9 december', { selector: 'p' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dag', pressed: true })).toBeInTheDocument()
+      expect(await screen.findByText('Tandläkare')).toBeInTheDocument()
+    })
+
+    it('also opens a day outside the month', async () => {
+      mockScheduleData()
+      await openSchedule('?vy=manad')
+      await userEvent.click(await cell(/söndag 3 januari/))
+      expect(await screen.findByText('söndag 3 januari', { selector: 'p' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dag', pressed: true })).toBeInTheDocument()
+    })
+
+    it('steps a calendar month at a time, clamps the day, and Idag keeps the month view', async () => {
+      const { listRequests } = mockScheduleData()
+      await openSchedule('?datum=2027-01-31&vy=manad')
+      expect(await screen.findByText('januari 2027')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Nästa månad' }))
+      expect(await screen.findByText('februari 2027')).toBeInTheDocument()
+      expect(await cell('söndag 28 februari, inga planer')).toHaveClass('bg-accent')
+      await waitFor(() => expect(listRequests).toHaveLength(2))
+      expect(listRequests[1].searchParams.get('from')).toBe('2027-02-01')
+      expect(listRequests[1].searchParams.get('to')).toBe('2027-02-28')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Föregående månad' }))
+      expect(await screen.findByText('januari 2027')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Idag' }))
+      expect(await screen.findByText('december 2026')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Månad', pressed: true })).toBeInTheDocument()
+    })
+
+    it('shows the skeleton while loading', async () => {
+      server.use(
+        http.get(eventsUrl, async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return HttpResponse.json(page([]))
+        }),
+      )
+      await openSchedule('?vy=manad')
+      expect(screen.getByLabelText('Laddar schema')).toBeInTheDocument()
+      expect(await cell(/onsdag 9 december/)).toBeInTheDocument()
+      expect(screen.queryByLabelText('Laddar schema')).not.toBeInTheDocument()
+    })
+
+    it('shows ErrorRetry when the request fails, and retries', async () => {
+      server.use(http.get(eventsUrl, () => HttpResponse.json({ status: 500 }, { status: 500 })))
+      await openSchedule('?vy=manad')
+      const retry = await screen.findByRole('button', { name: 'Försök igen' })
+      mockScheduleData([scheduleEvents.dentist])
+      await userEvent.click(retry)
+      expect(await cell('onsdag 9 december, 1 plan')).toBeInTheDocument()
+    })
+  })
+
   describe('search params', () => {
     it('default to today and the week view', async () => {
       mockScheduleData()
