@@ -54,7 +54,6 @@ const icaWithMejeri: GroceryListDetailResponse = {
   ],
 }
 const toBuy = () => screen.getByRole('list', { name: 'Utan kategori' })
-const ticked = () => screen.getByRole('list', { name: 'Avbockat' })
 
 describe('GroceryListPage', () => {
   beforeEach(() => {
@@ -62,13 +61,14 @@ describe('GroceryListPage', () => {
     mockHouseholdData()
   })
 
-  it('shows items to buy and an Avbockat group', async () => {
+  it('shows unticked and ticked items together in their category', async () => {
     renderList()
     expect(await screen.findByRole('heading', { level: 1, name: 'ICA' })).toBeInTheDocument()
     expect(within(toBuy()).getByRole('checkbox', { name: 'Mjölk' })).not.toBeChecked()
     expect(within(toBuy()).getByText('2 l')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Avbockat (1)' })).toBeInTheDocument()
-    expect(within(ticked()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
+    expect(within(toBuy()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
+    expect(screen.queryByRole('heading', { name: /Avbockat/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Avbockat' })).not.toBeInTheDocument()
   })
 
   it('shows how many are left under the heading', async () => {
@@ -79,11 +79,51 @@ describe('GroceryListPage', () => {
     expect(screen.getByText(/· 0 kvar ·/)).toBeInTheDocument()
   })
 
-  it('ticking moves the item to Avbockat immediately', async () => {
+  it('ticking keeps the item in its place, struck through, immediately', async () => {
     renderList()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Mjölk' }))
-    expect(screen.getByRole('heading', { name: 'Avbockat (2)' })).toBeInTheDocument()
-    expect(within(ticked()).getByRole('checkbox', { name: 'Mjölk' })).toBeChecked()
+    expect(within(toBuy()).getByRole('checkbox', { name: 'Mjölk' })).toBeChecked()
+    const order = within(toBuy())
+      .getAllByRole('checkbox')
+      .map((c) => c.getAttribute('aria-label'))
+    expect(order).toEqual(['Mjölk', 'Bröd'])
+    expect(screen.queryByRole('heading', { name: /Avbockat/ })).not.toBeInTheDocument()
+  })
+
+  it('ticking an item in a named category keeps it there, checked, in the same place', async () => {
+    const mejeri = (item: GroceryItemResponse) => ({ ...item, category: 'Mejeri' })
+    renderList(createFakeHouseholdHub(), {
+      ...icaWithMejeri,
+      items: [
+        mejeri(groceryItemMilk),
+        {
+          ...mejeri(groceryItemMilk),
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8',
+          name: 'Ost',
+          position: 1,
+        },
+        {
+          ...mejeri(groceryItemMilk),
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9',
+          name: 'Smör',
+          position: 2,
+        },
+      ],
+    })
+    const list = async () => await screen.findByRole('list', { name: 'Mejeri' })
+    const order = () =>
+      within(screen.getByRole('list', { name: 'Mejeri' }))
+        .getAllByRole('checkbox')
+        .map((c) => c.getAttribute('aria-label'))
+    await list()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ost' }))
+    expect(
+      within(screen.getByRole('list', { name: 'Mejeri' })).getByRole('checkbox', { name: 'Ost' }),
+    ).toBeChecked()
+    expect(order()).toEqual(['Mjölk', 'Ost', 'Smör'])
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ost' }))
+    expect(screen.getByRole('checkbox', { name: 'Ost' })).not.toBeChecked()
+    expect(order()).toEqual(['Mjölk', 'Ost', 'Smör'])
   })
 
   it('remote item created appears', async () => {
@@ -308,22 +348,21 @@ describe('GroceryListPage', () => {
         ),
       )
       await screen.findByRole('heading', { level: 1, name: 'ICA' })
-      expect(headings()).toEqual([
-        'Frukt & grönt',
-        'Fryst',
-        'Skafferi',
-        'Utan kategori',
-        'Avbockat (1)',
-      ])
+      expect(headings()).toEqual(['Frukt & grönt', 'Fryst', 'Skafferi', 'Utan kategori'])
       expect(names('Frukt & grönt')).toEqual(['Gurka', 'Tomat'])
       expect(names('Skafferi')).toEqual(['Pasta'])
-      expect(names('Utan kategori')).toEqual(['Tvättmedel', 'Ketchup'])
+      // The ticked item stays in its place (by position, then age) among the uncategorised.
+      expect(names('Utan kategori')).toEqual(['Tvättmedel', 'Ketchup', 'Bröd'])
       expect(within(section('Utan kategori')).queryByText(/kvar|Tom|Allt klart/)).toBeNull()
       expect(
         within(section('Utan kategori')).queryByRole('button', { name: /^Ta bort/ }),
       ).toBeNull()
-      // Ticked items stay flat at the bottom and the count is unchanged.
-      expect(within(ticked()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
+      // The ticked item is checked and not counted as left.
+      expect(
+        within(screen.getByRole('list', { name: 'Utan kategori' })).getByRole('checkbox', {
+          name: 'Bröd',
+        }),
+      ).toBeChecked()
       expect(screen.getByText(/· 5 kvar ·/)).toBeInTheDocument()
     })
 
@@ -345,7 +384,7 @@ describe('GroceryListPage', () => {
       expect(within(section('Fryst')).getByText('Tom')).toBeInTheDocument()
     })
 
-    it('frames each category, empty and uncategorised ones included, but not Avbockat', async () => {
+    it('frames each category, empty and uncategorised ones included, and no Avbockat section', async () => {
       renderList(
         createFakeHouseholdHub(),
         withItems(
@@ -362,7 +401,7 @@ describe('GroceryListPage', () => {
       expect(section('Fryst')).toHaveAttribute('data-category-frame')
       expect(section('Utan kategori')).toHaveAttribute('data-category-frame')
       expect(section('Mejeri')).toHaveClass('border', 'border-border', 'rounded-[24px]')
-      expect(section('Avbockat (1)')).not.toHaveAttribute('data-category-frame')
+      expect(screen.queryByRole('heading', { name: /Avbockat/ })).not.toBeInTheDocument()
     })
 
     it('offers × only on categories without items, ticked ones included', async () => {
@@ -892,11 +931,21 @@ describe('GroceryListPage', () => {
       )
     })
 
-    it('Rensa removes all ticked items', async () => {
+    it('Rensa avbockade removes all ticked items', async () => {
       const { store } = renderList()
-      await userEvent.click(await screen.findByRole('button', { name: 'Rensa' }))
-      expect(screen.queryByRole('heading', { name: /Avbockat/ })).not.toBeInTheDocument()
+      await userEvent.click(await screen.findByRole('button', { name: 'Rensa avbockade' }))
       await waitFor(() => expect(ica(store)?.items.map((i) => i.name)).toEqual(['Mjölk']))
+      expect(screen.queryByRole('checkbox', { name: 'Bröd' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Rensa avbockade' })).not.toBeInTheDocument()
+    })
+
+    it('shows no Rensa avbockade button while nothing is ticked', async () => {
+      renderList(createFakeHouseholdHub(), {
+        ...groceryListIcaDetail,
+        items: [groceryItemMilk],
+      })
+      await screen.findByRole('checkbox', { name: 'Mjölk' })
+      expect(screen.queryByRole('button', { name: 'Rensa avbockade' })).not.toBeInTheDocument()
     })
 
     it('renames the list', async () => {
@@ -1003,10 +1052,13 @@ describe('GroceryListPage', () => {
       expect(screen.queryByLabelText('Lägg till vara i Mejeri')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Lägg till' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Jag handlar' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Rensa' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Rensa/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Klar med handlingen' })).not.toBeInTheDocument()
       expect(screen.getByRole('checkbox', { name: 'Mjölk' })).toBeDisabled()
       expect(screen.getByRole('checkbox', { name: 'Bröd' })).toBeDisabled()
+      // Ticked and unticked items both sit in their category.
+      expect(within(toBuy()).getByRole('checkbox', { name: 'Mjölk' })).toBeInTheDocument()
+      expect(within(toBuy()).getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
       expect(screen.queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
       await userEvent.click(screen.getByText('Mjölk'))
       expect(screen.queryByRole('dialog', { name: 'Ändra vara' })).not.toBeInTheDocument()
@@ -1099,7 +1151,7 @@ describe('GroceryListPage drag and drop', () => {
     dnd('Yoghurt', 'Mejeri', 2),
   ]
 
-  it('gives every unticked item a handle and the Avbockat section none', async () => {
+  it('gives every unticked item a handle and ticked items none', async () => {
     renderList(
       createFakeHouseholdHub(),
       withItems([...dairy(), dnd('Gurka', 'Frukt & grönt', 0), groceryItemBread]),
@@ -1109,7 +1161,7 @@ describe('GroceryListPage drag and drop', () => {
       screen.getAllByRole('button', { name: /^Flytta (?!kategorin )/ }).map((b) => b.ariaLabel),
     ).toEqual(['Flytta Mjölk', 'Flytta Ost', 'Flytta Yoghurt', 'Flytta Gurka'])
     expect(handle('Mjölk')).toHaveStyle({ touchAction: 'none' })
-    expect(within(ticked()).queryByRole('button', { name: /^Flytta / })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Bröd' })).toBeChecked()
     expect(screen.queryByRole('button', { name: /^Flytta Bröd/ })).not.toBeInTheDocument()
   })
 
@@ -1136,7 +1188,7 @@ describe('GroceryListPage drag and drop', () => {
     )
     const requests = moveRequests()
     await screen.findByRole('heading', { name: 'Mejeri' })
-    expect(names('Mejeri')).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Smör', 'Ost', 'Yoghurt'])
     handle('Yoghurt').focus()
     await userEvent.keyboard(' ')
     expect(announcement()).toContain('Yoghurt vald, plats 3 av 3 i Mejeri')
@@ -1144,10 +1196,10 @@ describe('GroceryListPage drag and drop', () => {
     await userEvent.keyboard('{ArrowUp}')
     expect(announcement()).toBe('Yoghurt, plats 2 av 3 i Mejeri')
     // Nothing is saved or reordered until the drop.
-    expect(names('Mejeri')).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Smör', 'Ost', 'Yoghurt'])
     await userEvent.keyboard('{Enter}')
     expect(announcement()).toBe('Yoghurt flyttad, plats 2 av 3 i Mejeri')
-    expect(names('Mejeri')).toEqual(['Mjölk', 'Yoghurt', 'Ost'])
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Smör', 'Yoghurt', 'Ost'])
     await waitFor(() => expect(handle('Yoghurt')).toHaveFocus())
     expect(screen.getByRole('textbox', { name: 'Lägg till vara i Mejeri' })).toBeVisible()
     await waitFor(() =>
@@ -1158,7 +1210,7 @@ describe('GroceryListPage drag and drop', () => {
         store[1].items.filter((i) => i.category === 'Mejeri').map((i) => `${i.name}:${i.position}`),
       ).toEqual(expect.arrayContaining(['Mjölk:0', 'Smör:1', 'Yoghurt:2', 'Ost:3'])),
     )
-    expect(names('Mejeri')).toEqual(['Mjölk', 'Yoghurt', 'Ost'])
+    expect(names('Mejeri')).toEqual(['Mjölk', 'Smör', 'Yoghurt', 'Ost'])
   })
 
   it('keyboard: moves an item into the neighbouring category and sends its value and index', async () => {
