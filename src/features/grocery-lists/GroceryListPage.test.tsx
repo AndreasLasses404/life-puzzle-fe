@@ -1310,6 +1310,149 @@ describe('GroceryListPage drag and drop', () => {
     }
   })
 
+  describe('static layout at pick-up', () => {
+    const openPlaceholders = () => document.querySelectorAll('[data-drop-placeholder]')
+    const categoryHandle = (name: string) =>
+      screen.getByRole('button', { name: `Flytta kategorin ${name}` })
+    const itemRow = (name: string) => handle(name).closest('li') as HTMLElement
+    const categorySection = (name: string) =>
+      document.querySelector(`[data-cat-section="${categoryId(name)}"]`) as HTMLElement
+    /** The grid wrapper that collapses a category. */
+    const categoryWrapper = (name: string) =>
+      categorySection(name).closest('div.grid') as HTMLElement
+    const pointerDown = (element: HTMLElement) =>
+      fireEvent.pointerDown(element, {
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        clientX: 40,
+        clientY: 100,
+      })
+    const collapsed = (row: HTMLElement) =>
+      row.classList.contains('grid-rows-[0fr]') || row.classList.contains('border-b-0')
+    const twoCategories = () => withItems([...dairy(), dnd('Gurka', 'Frukt & grönt', 0)], ['Fryst'])
+
+    it.each(['pointer', 'keyboard'] as const)(
+      'an item pick-up (%s) keeps the row in place, dimmed, with no gap open',
+      async (mode) => {
+        renderList(createFakeHouseholdHub(), withItems(dairy()))
+        await screen.findByRole('list', { name: 'Mejeri' })
+        if (mode === 'pointer') {
+          pointerDown(handle('Ost'))
+        } else {
+          handle('Ost').focus()
+          await userEvent.keyboard(' ')
+        }
+        await waitFor(() => expect(itemRow('Ost')).toHaveClass('opacity-40'))
+        expect(collapsed(itemRow('Ost'))).toBe(false)
+        expect(openPlaceholders()).toHaveLength(0)
+        expect(itemRow('Mjölk')).not.toHaveClass('opacity-40')
+      },
+    )
+
+    it('an item collapses and opens a gap once the target moves, and is back at its own place', async () => {
+      renderList(createFakeHouseholdHub(), withItems(dairy()))
+      await screen.findByRole('list', { name: 'Mejeri' })
+      handle('Ost').focus()
+      await userEvent.keyboard(' ')
+      await userEvent.keyboard('{ArrowDown}')
+      expect(collapsed(itemRow('Ost'))).toBe(true)
+      expect(itemRow('Ost')).not.toHaveClass('opacity-40')
+      // The landing place is the end of the group: the end gap is open.
+      expect(document.querySelectorAll('[data-drop-placeholder="item"]')).toHaveLength(1)
+      await userEvent.keyboard('{ArrowUp}')
+      expect(collapsed(itemRow('Ost'))).toBe(false)
+      expect(itemRow('Ost')).toHaveClass('opacity-40')
+      expect(openPlaceholders()).toHaveLength(0)
+      await userEvent.keyboard('{ArrowUp}')
+      expect(collapsed(itemRow('Ost'))).toBe(true)
+      expect(itemRow('Mjölk').querySelectorAll('[data-drop-placeholder="item"]')).toHaveLength(1)
+    })
+
+    it('a pointer item drag collapses when the pointer leaves the row, and comes back', async () => {
+      renderList(createFakeHouseholdHub(), withItems(dairy()))
+      await screen.findByRole('list', { name: 'Mejeri' })
+      pointerDown(handle('Ost'))
+      await waitFor(() => expect(itemRow('Ost')).toHaveClass('opacity-40'))
+      // jsdom has no layout: give the rows their boxes (50px each, stacked).
+      ;['Mjölk', 'Ost', 'Yoghurt'].forEach((name, index) => {
+        const body = itemRow(name).querySelector('[data-row-body]') as HTMLElement
+        body.getBoundingClientRect = () => new DOMRect(0, index * 50, 300, 50)
+      })
+      const zone = document.querySelector('[data-catzone="Mejeri"]') as HTMLElement
+      const original = document.elementFromPoint
+      document.elementFromPoint = () => zone
+      try {
+        // Above the middle of Mjölk: slot 0.
+        fireEvent.pointerMove(handle('Ost'), { pointerId: 1, clientX: 40, clientY: 5 })
+        await waitFor(() => expect(collapsed(itemRow('Ost'))).toBe(true))
+        expect(openPlaceholders()).toHaveLength(1)
+        // Between Mjölk and Yoghurt's middles: the item's own slot again.
+        fireEvent.pointerMove(handle('Ost'), { pointerId: 1, clientX: 40, clientY: 60 })
+        await waitFor(() => expect(itemRow('Ost')).toHaveClass('opacity-40'))
+        expect(collapsed(itemRow('Ost'))).toBe(false)
+        expect(openPlaceholders()).toHaveLength(0)
+      } finally {
+        document.elementFromPoint = original
+        fireEvent.pointerCancel(handle('Ost'), { pointerId: 1 })
+      }
+    })
+
+    it.each(['pointer', 'keyboard'] as const)(
+      'a category pick-up (%s) keeps the section in place, dimmed, with no gap open',
+      async (mode) => {
+        renderList(createFakeHouseholdHub(), twoCategories())
+        await screen.findByRole('heading', { name: 'Fryst' })
+        if (mode === 'pointer') {
+          pointerDown(categoryHandle('Frukt & grönt'))
+        } else {
+          categoryHandle('Frukt & grönt').focus()
+          await userEvent.keyboard(' ')
+        }
+        await waitFor(() => expect(categorySection('Frukt & grönt')).toHaveClass('opacity-40'))
+        expect(categoryWrapper('Frukt & grönt')).not.toHaveClass('grid-rows-[0fr]')
+        expect(document.querySelector('[data-drop-placeholder="category"]')).toBeNull()
+        expect(categorySection('Mejeri')).not.toHaveClass('opacity-40')
+      },
+    )
+
+    it('a category collapses and opens a gap once its slot moves, and is back at its own slot', async () => {
+      renderList(createFakeHouseholdHub(), twoCategories())
+      await screen.findByRole('heading', { name: 'Fryst' })
+      const gaps = () => document.querySelectorAll('[data-drop-placeholder="category"]')
+      categoryHandle('Frukt & grönt').focus()
+      await userEvent.keyboard(' ')
+      await userEvent.keyboard('{ArrowDown}')
+      expect(categoryWrapper('Frukt & grönt')).toHaveClass('grid-rows-[0fr]')
+      expect(categorySection('Frukt & grönt')).not.toHaveClass('opacity-40')
+      // The slot is the end gap, in front of "Utan kategori".
+      expect(gaps()).toHaveLength(1)
+      await userEvent.keyboard('{ArrowUp}')
+      expect(categoryWrapper('Frukt & grönt')).not.toHaveClass('grid-rows-[0fr]')
+      expect(categorySection('Frukt & grönt')).toHaveClass('opacity-40')
+      expect(gaps()).toHaveLength(0)
+      await userEvent.keyboard('{ArrowUp}')
+      expect(categoryWrapper('Frukt & grönt')).toHaveClass('grid-rows-[0fr]')
+      expect(gaps()).toHaveLength(1)
+      expect(
+        categoryWrapper('Mejeri').querySelector('[data-drop-placeholder="category"]'),
+      ).not.toBeNull()
+    })
+
+    it('the empty-category card of an item drag adds no height while its end gap is closed', async () => {
+      renderList(createFakeHouseholdHub(), withItems(dairy(), ['Fryst']))
+      await screen.findByRole('heading', { name: 'Fryst' })
+      handle('Ost').focus()
+      await userEvent.keyboard(' ')
+      const card = document
+        .querySelector('[data-catzone="Fryst"]')!
+        .querySelector('[data-drop-placeholder]') as HTMLElement | null
+      expect(card).toBeNull()
+      const empty = document.querySelector('[data-catzone="Fryst"] .rounded-\\[20px\\]')!
+      expect(empty).toHaveClass('-mb-1')
+    })
+  })
+
   describe('categories', () => {
     const orderUrl = /\/grocery-lists\/[^/]+\/categories\/order$/
     /** The bodies of the ReorderGroceryCategories requests sent. */
@@ -1379,15 +1522,27 @@ describe('GroceryListPage drag and drop', () => {
         })
         expect(element).toHaveAttribute('aria-hidden', 'true')
         expect(element).toHaveClass('pointer-events-none')
-        expect(element.style.transform).toMatch(/^translate\(/)
+        // The top-right corner hangs from the pointer: the left edge is the pointer minus the
+        // copy's width, at least 8px inside the viewport.
+        // (jsdom rewrites calc(40px - 100%) as -100% + 40px.)
+        expect(element.style.transform).toMatch(
+          /^translate\(max\(8px, (?=.*\b40px)(?=.*100%).*\), 100px\)$/,
+        )
+        expect(element.style.transition).toBe('')
         expect(element.style.maskImage).toBe('')
         expect(element).toHaveTextContent('Mejeri')
         expect(rowTexts(element)).toEqual(['Mjölk', 'Ost', 'Yoghurt'])
         const inner = element.firstElementChild as HTMLElement
-        // jsdom normalises the gradient (drops "to bottom" and the unit of the 0).
-        const fade = /^linear-gradient\(.*black 48px, transparent 208px\)$/
+        expect(inner).toHaveClass('origin-top-right', 'motion-reduce:animate-none')
+        // Centred on the top-right corner: opaque through the 48px header, gone 260px away.
+        const fade =
+          /^radial-gradient\(.*(right top|top right|100% 0).*black 48px, transparent 260px\)$/
         expect(inner.style.maskImage).toMatch(fade)
         expect(inner.style.getPropertyValue('-webkit-mask-image')).toMatch(fade)
+        fireEvent.pointerMove(categoryHandle('Mejeri'), { pointerId: 1, clientX: 200, clientY: 30 })
+        expect(element.style.transform).toMatch(
+          /^translate\(max\(8px, (?=.*\b200px)(?=.*100%).*\), 30px\)$/,
+        )
       })
 
       it('shows only the first 5 items, and just the header for an empty category', async () => {
@@ -1404,7 +1559,7 @@ describe('GroceryListPage drag and drop', () => {
         expect(ghost()).toHaveTextContent('Fryst')
         expect(rowTexts(ghost()!)).toEqual([])
         expect((ghost()!.firstElementChild as HTMLElement).style.maskImage).toMatch(
-          /black 48px, transparent 208px\)$/,
+          /black 48px, transparent 260px\)$/,
         )
       })
 
@@ -1419,7 +1574,11 @@ describe('GroceryListPage drag and drop', () => {
         expect(rowTexts(element)).toEqual([])
         expect(element.querySelectorAll('li')).toHaveLength(0)
         expect(element.style.maskImage).toBe('')
+        expect(element.style.transform).toMatch(
+          /^translate\(max\(8px, (?=.*\b5px)(?=.*100%).*\), 5px\)$/,
+        )
         const inner = element.firstElementChild as HTMLElement
+        expect(inner).toHaveClass('origin-top-right')
         expect(inner.style.maskImage).toBe('')
         expect(inner.style.getPropertyValue('-webkit-mask-image')).toBe('')
       })

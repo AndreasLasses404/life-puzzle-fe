@@ -7,11 +7,21 @@ export const CLICK_GUARD_MS = 300
 /** The pointer this close to the top or bottom edge of the scroll container scrolls it. */
 export const EDGE_PX = 40
 export const SCROLL_STEP_PX = 10
+/** The pointer must move this far from the pick-up point before the edge auto-scroll starts. */
+export const SCROLL_START_PX = 8
 /** How long the row or section that just landed shows its settle animation. */
 export const LANDED_MS = 400
+/** The floating copy keeps at least this far from the left edge of the viewport. */
+export const GHOST_MARGIN_PX = 8
 
-/** The floating copy rides next to the pointer. */
-export const ghostTransform = (x: number, y: number) => `translate(${x + 14}px, ${y - 24}px)`
+/**
+ * The floating copy hangs from the pointer: its top-right corner sits at (x, y) and the copy
+ * extends left and down. The element sits at left 0 / top 0, so the translate is its left edge: the
+ * pointer minus the copy's own width (100% in a translate is that width), but at least
+ * GHOST_MARGIN_PX. The browser resolves it, so a move needs no layout read.
+ */
+export const ghostTransform = (x: number, y: number) =>
+  `translate(max(${GHOST_MARGIN_PX}px, calc(${x}px - 100%)), ${y}px)`
 
 export interface Point {
   x: number
@@ -57,7 +67,9 @@ export function useDragLock(): DragLock {
 /**
  * While a pointer drag runs: Escape cancels it (the handle has no focus then, so the window
  * listens), and a pointer resting near an edge of the scroll container scrolls it, after which
- * `onScrolled` re-aims the drop target, since the content moved under the pointer.
+ * `onScrolled` re-aims the drop target, since the content moved under the pointer. The scrolling
+ * waits until the pointer has moved SCROLL_START_PX from the pick-up point, so picking something
+ * up near an edge does not move the page.
  */
 export function usePointerDragEffects({
   active,
@@ -88,16 +100,25 @@ export function usePointerDragEffects({
 
   useEffect(() => {
     if (!active) return
+    // The pointer ref holds the pick-up point when the drag starts.
+    const start = { ...pointer.current }
+    let moved = false
     let frame = requestAnimationFrame(function tick() {
-      const area = scroller.current
-      const top = area ? area.getBoundingClientRect().top : 0
-      const bottom = area ? area.getBoundingClientRect().bottom : window.innerHeight
-      const y = pointer.current.y
-      const by = y < top + EDGE_PX ? -SCROLL_STEP_PX : y > bottom - EDGE_PX ? SCROLL_STEP_PX : 0
-      if (by !== 0) {
-        if (area) area.scrollTop += by
-        else window.scrollBy(0, by)
-        callbacks.current.onScrolled()
+      if (!moved) {
+        moved =
+          Math.hypot(pointer.current.x - start.x, pointer.current.y - start.y) >= SCROLL_START_PX
+      }
+      if (moved) {
+        const area = scroller.current
+        const top = area ? area.getBoundingClientRect().top : 0
+        const bottom = area ? area.getBoundingClientRect().bottom : window.innerHeight
+        const y = pointer.current.y
+        const by = y < top + EDGE_PX ? -SCROLL_STEP_PX : y > bottom - EDGE_PX ? SCROLL_STEP_PX : 0
+        if (by !== 0) {
+          if (area) area.scrollTop += by
+          else window.scrollBy(0, by)
+          callbacks.current.onScrolled()
+        }
       }
       frame = requestAnimationFrame(tick)
     })

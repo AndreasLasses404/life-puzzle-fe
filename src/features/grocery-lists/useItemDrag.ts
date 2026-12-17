@@ -44,8 +44,10 @@ export interface ItemDrag {
 export interface RowDrag {
   /** An item drag is running: the row has a gap to open. */
   active: boolean
-  /** This row is the dragged one: it collapses out of its place. */
+  /** This row is the dragged one and the target is elsewhere: it collapses out of its place. */
   dragged: boolean
+  /** This row is the dragged one and the target is still its own place: it stays, dimmed. */
+  lifted: boolean
   /** The landing place is right above this row: its gap is open. */
   gapBefore: boolean
   /** This row just landed: it shows its settle animation. */
@@ -255,9 +257,16 @@ export function useItemDrag({ items, groups, onMove, lock, announce }: Options) 
   const dragged = drag ? items.find((i) => i.id === drag.itemId) : undefined
   const targetGroup = drag ? groups.find((g) => groupKey(g) === drag.target.group) : undefined
   const resolved = drag ? resolveTarget(groups, drag.itemId, drag.target) : null
+  /**
+   * The target is still the dragged item's own place: nothing moves, so the layout stays as it was
+   * (the row keeps its room, dimmed, and no gap opens) until the target changes.
+   */
+  const home = drag ? originalTarget(groups, drag.itemId) : null
+  const atHome =
+    !!resolved && !!home && resolved.group === home.group && resolved.slot === home.slot
 
   /**
-   * How a row shows the drag: the dragged one collapses, and the row the item will land in front of
+   * How a row shows the drag: the dragged one collapses once the target leaves its place, and the row the item will land in front of
    * opens a gap above itself (the placeholder). A landing at the end of a group is {@link endGap}.
    */
   const rowDrag = (item: GroceryItemResponse): RowDrag => {
@@ -266,18 +275,20 @@ export function useItemDrag({ items, groups, onMove, lock, announce }: Options) 
       return {
         active: false,
         dragged: false,
+        lifted: false,
         gapBefore: false,
         landed: isLanded,
         placeholderName: '',
       }
     }
     let gapBefore = false
-    if (resolved && item.id !== drag.itemId && targetGroup) {
+    if (!atHome && resolved && item.id !== drag.itemId && targetGroup) {
       gapBefore = othersIn(targetGroup, drag.itemId)[resolved.slot]?.id === item.id
     }
     return {
       active: true,
-      dragged: drag.itemId === item.id,
+      dragged: drag.itemId === item.id && !atHome,
+      lifted: drag.itemId === item.id && atHome,
       gapBefore,
       landed: isLanded,
       placeholderName: dragged?.name ?? '',
@@ -287,6 +298,7 @@ export function useItemDrag({ items, groups, onMove, lock, announce }: Options) 
   /** The landing place is at the end of this group (or the group has no other item). */
   const endGap = (key: string): boolean =>
     !!drag &&
+    !atHome &&
     !!resolved &&
     resolved.group === key &&
     !!targetGroup &&

@@ -5,16 +5,17 @@ import { ghostTransform } from '../dragSupport'
 /** The most item rows the floating copy of a category shows. */
 const MAX_GHOST_ITEMS = 5
 
-/** Height of the header row, which sits at the pointer. */
+/** Height of the header row, whose top-right corner sits at the pointer. */
 const HEADER_HEIGHT_PX = 48
-/** How far below the header row the copy has faded out completely. */
-const FADE_DISTANCE_PX = 160
+/** How far from the pointer corner the copy has faded out completely. */
+const FADE_RADIUS_PX = 260
 
-const FADE = `linear-gradient(to bottom, black 0, black ${HEADER_HEIGHT_PX}px, transparent ${
-  HEADER_HEIGHT_PX + FADE_DISTANCE_PX
-}px)`
+const FADE = `radial-gradient(circle at top right, black ${HEADER_HEIGHT_PX}px, transparent ${FADE_RADIUS_PX}px)`
 
-/** Opaque through the header row, fully transparent 160px below it (-webkit- for Safari/iOS). */
+/**
+ * A static mask centred on the top-right corner (the pointer): opaque through the header row, fully
+ * transparent 260px away, so the copy fades toward the bottom left (-webkit- for Safari/iOS).
+ */
 const GHOST_FADE_STYLE: CSSProperties = { maskImage: FADE, WebkitMaskImage: FADE }
 
 interface Props {
@@ -31,7 +32,8 @@ interface Props {
 }
 
 /**
- * The floating copy of the item or category under the pointer. The hook sets the transform of the
+ * The floating copy of the item or category, hanging from the pointer: its top-right corner is at
+ * the pointer and it extends left and down (see ghostTransform). The hook sets the transform of the
  * outer element straight in the DOM on every move (so it must not transition); the pick-up
  * animation (scale and fade in, off under prefers-reduced-motion) and the fade of a category's
  * copy are on the inner one.
@@ -49,7 +51,7 @@ export function DragGhost({ name, category, origin, items }: Props) {
         data-drag-ghost-inner=""
         style={rows ? GHOST_FADE_STYLE : undefined}
         className={cn(
-          '-rotate-1 animate-in duration-[180ms] fade-in-0 zoom-in-90 motion-reduce:animate-none',
+          'origin-top-right -rotate-1 animate-in duration-[180ms] fade-in-0 zoom-in-90 motion-reduce:animate-none',
           rows && 'flex flex-col',
         )}
       >

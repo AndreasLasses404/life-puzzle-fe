@@ -40,8 +40,10 @@ export interface CategoryDrag {
 export interface CategoryDragState {
   /** A category drag is running: the section has a gap to open. */
   active: boolean
-  /** This is the dragged category: its section collapses out of its place. */
+  /** This is the dragged category and the slot is elsewhere: its section collapses out of its place. */
   dragged: boolean
+  /** This is the dragged category and the slot is still its own: it stays, dimmed. */
+  lifted: boolean
   /** The landing place is right above this category: its gap is open. */
   gapBefore: boolean
   /** This category just landed: it shows its settle animation. */
@@ -236,12 +238,15 @@ export function useCategoryDrag({ categories, onReorder, lock, announce }: Optio
   const dragged = drag ? categories.find((c) => c.id === drag.categoryId) : undefined
   const others = drag ? categories.filter((c) => c.id !== drag.categoryId) : []
   const slot = drag ? clampCategorySlot(categories, drag.categoryId, drag.slot) : 0
+  /** The slot is still the dragged category's own: nothing moves until it changes. */
+  const atHome = drag !== null && slot === originalCategorySlot(categories, drag.categoryId)
 
   /** How a category's section shows the drag: the dragged one collapses, the one the dragged lands before opens a gap. */
   const sectionDrag = (category: Category): CategoryDragState => ({
     active: drag !== null,
-    dragged: drag?.categoryId === category.id,
-    gapBefore: drag !== null && others[slot]?.id === category.id,
+    dragged: drag?.categoryId === category.id && !atHome,
+    lifted: drag?.categoryId === category.id && atHome,
+    gapBefore: drag !== null && !atHome && others[slot]?.id === category.id,
     landed: landed === category.id,
   })
 
@@ -252,7 +257,7 @@ export function useCategoryDrag({ categories, onReorder, lock, announce }: Optio
     handleProps,
     sectionDrag,
     /** The landing place is after the last real category (in front of "Utan kategori"). */
-    endGap: drag !== null && slot === others.length,
+    endGap: drag !== null && !atHome && slot === others.length,
     /** The name of the dragged category, shown in the open gap. */
     placeholderName: dragged?.name ?? '',
     /** The floating copy of the dragged category (pointer drags only). */
