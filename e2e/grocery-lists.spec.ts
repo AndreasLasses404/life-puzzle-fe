@@ -59,12 +59,13 @@ test('create a list, add, tick and clear items', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: 'Ägg' })).toBeVisible()
 
   await page.getByRole('checkbox', { name: 'Mjölk' }).click()
-  await expect(page.getByRole('heading', { name: 'Avbockat (1)' })).toBeVisible()
+  // The ticked item stays in its category.
   await expect(
-    page.getByRole('list', { name: 'Avbockat' }).getByRole('checkbox', { name: 'Mjölk' }),
+    page.getByRole('list', { name: 'Mejeri' }).getByRole('checkbox', { name: 'Mjölk' }),
   ).toBeChecked()
+  await expect(page.getByRole('heading', { name: /Avbockat/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Rensa' }).click()
+  await page.getByRole('button', { name: 'Rensa avbockade' }).click()
   await expect(page.getByRole('checkbox', { name: 'Mjölk' })).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: 'Ägg' })).toBeVisible()
 })
