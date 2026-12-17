@@ -80,7 +80,6 @@ function GroceryListView({
   const { data: members } = useMembers(householdId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useHouseholdRealtimeStatus()
-  const checkedHeadingId = useId()
   const toBuyHeadingId = useId()
   // A 404 also arrives after a remote delete, while the old data is still cached.
   const deleted = error instanceof ApiError && error.status === 404
@@ -88,7 +87,9 @@ function GroceryListView({
   const categoryList = list?.categories ?? NO_CATEGORIES
   const categories = categoryNames(categoryList)
   const { toBuy, checked } = partitionItems(items)
+  // Drag targets hold the unticked items only; the page shows ticked ones in place too.
   const groups = groupByCategory(toBuy, categoryList)
+  const displayGroups = groupByCategory(items, categoryList)
   const lock = useDragLock()
   const [announcement, setAnnouncement] = useState('')
   const dnd = useItemDrag({
@@ -150,7 +151,11 @@ function GroceryListView({
       readOnly={done}
       onToggle={(isChecked) => toggle(item, isChecked)}
       onOpen={() => open(item)}
-      drag={done ? undefined : { handleProps: dnd.handleProps(item), state: dnd.rowDrag(item) }}
+      drag={
+        done || item.isChecked
+          ? undefined
+          : { handleProps: dnd.handleProps(item), state: dnd.rowDrag(item) }
+      }
     />
   )
 
@@ -230,7 +235,7 @@ function GroceryListView({
       )}
       {/* The negative margin takes back the spacing below the last group. */}
       <div className="-mb-4 flex flex-col">
-        {groups.map((group, index) => {
+        {displayGroups.map((group, index) => {
           const key = groupKey(group)
           // By index: a category name may hold spaces, which aria-labelledby would split.
           const headingId = `${toBuyHeadingId}-${index}`
@@ -344,42 +349,21 @@ function GroceryListView({
             </Fragment>
           )
         })}
-        {groups.every((g) => g.category !== null) && catDnd.endGap && (
+        {displayGroups.every((g) => g.category !== null) && catDnd.endGap && (
           <DropGap kind="category" open label={catDnd.placeholderName} />
         )}
       </div>
-      {checked.length > 0 && (
-        <section aria-labelledby={checkedHeadingId} className="flex flex-col gap-1">
-          <div className="flex items-center justify-between px-1">
-            <h2 id={checkedHeadingId} className="text-sm font-medium text-muted-foreground">
-              {`Avbockat (${checked.length})`}
-            </h2>
-            {!done && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => clearChecked.mutate({ itemIds: checked.map((i) => i.id) })}
-              >
-                Rensa
-              </Button>
-            )}
-          </div>
-          <ul
-            aria-label="Avbockat"
-            className="divide-y divide-secondary rounded-[20px] bg-card px-3"
+      {!done && checked.length > 0 && (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => clearChecked.mutate({ itemIds: checked.map((i) => i.id) })}
           >
-            {checked.map((item) => (
-              <GroceryItemRow
-                key={item.id}
-                item={item}
-                readOnly={done}
-                onToggle={(isChecked) => toggle(item, isChecked)}
-                onOpen={() => open(item)}
-              />
-            ))}
-          </ul>
-        </section>
+            Rensa avbockade
+          </Button>
+        </div>
       )}
       <div aria-live="assertive" aria-atomic="true" className="sr-only">
         {announcement}
