@@ -7,6 +7,7 @@ import {
   removeCategory,
   removeItem,
   removeList,
+  renameCategory,
   replaceCategories,
   upsertCategory,
   upsertItem,
@@ -84,6 +85,9 @@ export function registerGroceryEventHandlers(
   // A category event carries no household id when it is the category itself; the detail key has it.
   connection.on('GroceryCategoryCreated', (category) =>
     updateDetail(category.groceryListId, (d) => upsertCategory(d, category)),
+  )
+  connection.on('GroceryCategoryUpdated', (category) =>
+    updateDetail(category.groceryListId, (d) => renameCategory(d, category)),
   )
   connection.on('GroceryCategoryDeleted', ({ householdId: from, groceryListId, id }) => {
     if (from !== householdId) return

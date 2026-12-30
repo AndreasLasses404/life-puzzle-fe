@@ -145,6 +145,31 @@ describe('category events', () => {
     expect(names()).toEqual(['Mejeri'])
   })
 
+  it('renames a category made by others and moves its items along', () => {
+    const { hub, cached } = setup([
+      item('a', 0),
+      item('b', 1, { isChecked: true }),
+      item('p', 0, { category: 'Produce' }),
+    ])
+    hub.emit('GroceryCategoryCreated', category('c1', 'Dairy', 0))
+    hub.emit('GroceryCategoryCreated', category('c2', 'Produce', 1))
+    hub.emit('GroceryCategoryUpdated', category('c1', 'Mejeri', 0))
+    expect(cached()?.categories.map((c) => c.name)).toEqual(['Mejeri', 'Produce'])
+    expect(cached()?.items.map((i) => `${i.id}:${i.category}`)).toEqual([
+      'a:Mejeri',
+      'b:Mejeri',
+      'p:Produce',
+    ])
+  })
+
+  it('ignores a category rename for a list it does not hold', () => {
+    const { hub, cached } = setup([item('a', 0)])
+    hub.emit('GroceryCategoryCreated', category('c1', 'Dairy', 0))
+    const before = cached()
+    hub.emit('GroceryCategoryUpdated', { ...category('c1', 'Mejeri', 0), groceryListId: 'unknown' })
+    expect(cached()).toBe(before)
+  })
+
   it('ignores events for another household', () => {
     const { hub, cached } = setup([])
     hub.emit('GroceryCategoryCreated', category('c1', 'Mejeri', 0))

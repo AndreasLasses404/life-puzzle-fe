@@ -110,6 +110,25 @@ export function upsertCategory(detail: Detail, category: GroceryCategoryResponse
   }
 }
 
+/**
+ * Replaces the category with the same id and gives the items that had its old name (ignoring
+ * case) the new one, so they stay in the category. Item timestamps are left alone: the server's
+ * own item updates, if any, arrive through `upsertItem`.
+ */
+export function renameCategory(detail: Detail, category: GroceryCategoryResponse): Detail {
+  if (!detail || detail.id !== category.groceryListId) return detail
+  const existing = detail.categories.find((c) => c.id === category.id)
+  if (!existing || existing.name === category.name) return detail
+  const oldName = existing.name
+  return {
+    ...detail,
+    categories: detail.categories.map((c) => (c.id === category.id ? category : c)),
+    items: detail.items.map((i) =>
+      i.category && sameCategoryName(i.category, oldName) ? { ...i, category: category.name } : i,
+    ),
+  }
+}
+
 export function removeCategory(detail: Detail, listId: string, categoryId: string): Detail {
   if (!detail || detail.id !== listId || !detail.categories.some((c) => c.id === categoryId))
     return detail

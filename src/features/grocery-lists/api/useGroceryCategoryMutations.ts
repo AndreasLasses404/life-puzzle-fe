@@ -6,6 +6,7 @@ import { useApi } from '@/shared/api/useApi'
 import {
   applyCategoryOrder,
   removeCategory,
+  renameCategory,
   replaceCategories,
   upsertCategory,
 } from '../domain/groceryCache'
@@ -46,6 +47,30 @@ export function useAddGroceryCategory(householdId: string, listId: string) {
       ),
     onSuccess: (category) => cache.update((d) => upsertCategory(d, category)),
     onError: () => cache.resync('Kunde inte lägga till kategorin.'),
+  })
+}
+
+/**
+ * Renames a category. Nothing shows before the server accepts it (the sheet that asks for the
+ * name shows a refusal, such as a name already on the list); then the category and its items
+ * take the new name.
+ */
+export function useRenameGroceryCategory(householdId: string, listId: string) {
+  const api = useApi()
+  const cache = useCategoryCache(householdId, listId)
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async ({ categoryId, name }: { categoryId: string; name: string }) =>
+      unwrap(
+        await api.PUT(
+          '/api/households/{householdId}/grocery-lists/{groceryListId}/categories/{categoryId}',
+          {
+            params: { path: { householdId, groceryListId: listId, categoryId } },
+            body: { name },
+          },
+        ),
+      ),
+    onSuccess: (category) => cache.update((d) => renameCategory(d, category)),
   })
 }
 

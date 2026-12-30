@@ -44,7 +44,8 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetGroceryCategoryById"];
-        put?: never;
+        /** Rename a category; its name is unique within the list ignoring case, and the list's items follow the new name. */
+        put: operations["RenameGroceryCategory"];
         post?: never;
         /** Remove a category that no item uses. */
         delete: operations["DeleteGroceryCategory"];
@@ -582,6 +583,9 @@ export interface components {
             delta: number;
         };
         CreateGroceryCategoryRequest: {
+            name: string;
+        };
+        RenameGroceryCategoryRequest: {
             name: string;
         };
         CreateGroceryItemRequest: {
@@ -1449,6 +1453,61 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenameGroceryCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: string;
+                groceryListId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameGroceryCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryCategoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -202,6 +202,22 @@ function groceryRoute(route: Route, lists: GroceryListDetailResponse[], path: st
     }))
     return json(route, list.categories)
   }
+  if (items === 'categories' && itemId && itemId !== 'order' && !action && method === 'PUT') {
+    // Like the backend: a name not used by another category; the list's items follow it.
+    const category = list.categories.find((c) => c.id === itemId)
+    if (!category) return json(route, { status: 404, errorCode: 'GroceryCategory.NotFound' }, 404)
+    const name = (request.postDataJSON() as { name: string }).name.trim()
+    if (
+      list.categories.some(
+        (c) => c.id !== category.id && c.name.toUpperCase() === name.toUpperCase(),
+      )
+    )
+      return json(route, { status: 409, errorCode: 'GroceryCategory.Conflict' }, 409)
+    for (const item of list.items)
+      if (item.category?.toUpperCase() === category.name.toUpperCase()) item.category = name
+    category.name = name
+    return json(route, category)
+  }
   if (!items) {
     if (method === 'GET') return json(route, { ...list, items: [...list.items].sort(byPosition) })
     if (method === 'PUT') {
