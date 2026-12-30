@@ -1,9 +1,9 @@
-import { getDefaultNormalizer, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
 import { formatMoney } from '@/shared/domain/money'
-import { household, monthDec2026, monthDec2026Settled } from '@/test/msw/fixtures'
+import { household, ids, monthDec2026, monthDec2026Settled } from '@/test/msw/fixtures'
 import { mockHouseholdData } from '@/test/msw/layoutHandlers'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
@@ -13,6 +13,10 @@ const jan2027 = {
   year: 2027,
   month: 1,
 }
+
+/** Amounts are formatted with non-breaking spaces; the DOM matchers collapse them. */
+const sek = (amount: number) => formatMoney(amount, 'SEK').replace(/\s+/g, ' ')
+const text = (element: HTMLElement) => (element.textContent ?? '').replace(/\s+/g, ' ')
 
 function renderMonth(ym = '2026-12') {
   return renderWithProviders(null, {
@@ -29,68 +33,140 @@ describe('MonthPage', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows "december 2026" and the food budget line', async () => {
+  it('has the page header, the month stepper and the four cards, top to bottom', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     renderMonth()
-    expect(await screen.findByRole('heading', { name: 'december 2026' })).toBeInTheDocument()
-    expect(
-      await screen.findByRole('button', {
-        name: `Matbudget ${formatMoney(8000, 'SEK')} · ${formatMoney(4000, 'SEK')} per person`,
-      }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ekonomi' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'december 2026' })).toBeInTheDocument()
+    expect(await screen.findByText('2 personer delar')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Matkonto' })
+    const found = [
+      screen.getByRole('heading', { name: 'Ekonomi' }),
+      screen.getByRole('heading', { name: 'december 2026' }),
+      screen.getByRole('region', { name: 'Alla behåller i december' }),
+      screen.getByRole('region', { name: 'Matkonto' }),
+      screen.getByRole('region', { name: 'Dina pengar' }),
+      screen.getByRole('region', { name: 'Resten av hushållet' }),
+    ]
+    found.slice(1).forEach((element, i) => {
+      expect(found[i]!.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
   })
 
-  it('opens on Utgifter with expenses newest first, each with member name and amount', async () => {
-    mockHouseholdData({ months: [monthDec2026] })
+  it('says "1 person delar" for a single participant', async () => {
+    mockHouseholdData({ months: [{ ...monthDec2026, participantIds: [ids.erik] }] })
     renderMonth()
-    const panel = await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    expect(screen.getByRole('tab', { name: 'Utgifter' })).toHaveAttribute('aria-selected', 'true')
-    const items = within(panel).getAllByRole('listitem')
-    expect(items.map((i) => i.textContent)).toEqual([
-      `FörsäkringErik${formatMoney(900, 'SEK')}`,
-      `ElAnna${formatMoney(1240, 'SEK')}`,
-      `HyraErik${formatMoney(12000, 'SEK')}`,
-    ])
+    expect(await screen.findByText('1 person delar')).toBeInTheDocument()
   })
 
-  it('Inkomster and Avräkning tabs show incomes and per-person settlement', async () => {
+  it('shows no subtitle before the month has loaded', () => {
     mockHouseholdData({ months: [monthDec2026] })
     renderMonth()
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    await userEvent.click(screen.getByRole('tab', { name: 'Inkomster' }))
-    const incomes = screen.getByRole('tabpanel', { name: 'Inkomster' })
-    expect(
-      within(incomes)
-        .getAllByRole('listitem')
-        .map((i) => i.textContent),
-    ).toEqual([`LönAnna${formatMoney(35000, 'SEK')}`, `LönErik${formatMoney(42000, 'SEK')}`])
-    await userEvent.click(screen.getByRole('tab', { name: 'Avräkning' }))
-    const settlement = screen.getByRole('tabpanel', { name: 'Avräkning' })
-    const erik = within(settlement).getByRole('group', { name: 'Dina pengar' })
-    expect(within(erik).getByText('Inkomster').nextSibling).toHaveTextContent('42 000 kr')
-    expect(within(erik).getByText('Utgifter').nextSibling).toHaveTextContent('12 900 kr')
-    expect(within(erik).getByText('Till matkontot').nextSibling).toHaveTextContent('4 000 kr')
-    expect(within(erik).getByText('Kvar').nextSibling).toHaveTextContent('25 100 kr')
-    expect(within(erik).getByText('Kvar efter överföringar').nextSibling).toHaveTextContent(
-      '26 340 kr',
+    expect(screen.queryByText(/delar$/)).toBeNull()
+  })
+
+  it('has no tabs, no pinned "Lägg till" button and no transfer strip', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    await screen.findByRole('heading', { name: 'Matkonto' })
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByRole('tabpanel')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lägg till' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Anna skickar dig/ })).toBeNull()
+  })
+
+  it('the summary card shows what everyone keeps, the transfer and the food share', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    const summary = await screen.findByRole('region', { name: 'Alla behåller i december' })
+    expect(within(summary).getByText(sek(27430))).toBeInTheDocument()
+    const transfer = within(summary).getByText('Anna skickar dig').closest('li') as HTMLElement
+    expect(within(transfer).getByText(sek(1240))).toBeInTheDocument()
+    const food = within(summary).getByText('Alla skickar till matkontot').closest('li')
+    expect(within(food as HTMLElement).getByText(sek(4000))).toBeInTheDocument()
+  })
+
+  it('the summary card says so when there is nothing to transfer', async () => {
+    mockHouseholdData({
+      months: [{ ...monthDec2026, settlement: { ...monthDec2026.settlement, transfers: [] } }],
+    })
+    renderMonth()
+    expect(await screen.findByText('Redan jämnt, ingen överföring mellan er')).toBeInTheDocument()
+  })
+
+  it('the Matkonto card shows the food budget and how it is split', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    const card = await screen.findByRole('region', { name: 'Matkonto' })
+    expect(within(card).getByText('Gemensamt konto')).toBeInTheDocument()
+    expect(within(card).getByLabelText('Matbudget per månad')).toHaveValue('8000')
+    expect(within(card).getByText(`Delas lika: ${sek(4000)} var, 2 personer`)).toBeInTheDocument()
+  })
+
+  it('"Dina pengar" shows the income, the total and each expense of the caller only', async () => {
+    mockHouseholdData({ months: [monthDec2026] })
+    renderMonth()
+    const card = await screen.findByRole('region', { name: 'Dina pengar' })
+    expect(within(card).getByLabelText('Månadsinkomst efter skatt')).toHaveValue('42000')
+    expect(text(within(card).getByRole('heading', { name: 'Dina utgifter' }).parentElement!)).toBe(
+      `Dina utgifter${sek(12900)}`,
     )
-    expect(within(settlement).getByRole('group', { name: 'Anna' })).toBeInTheDocument()
-    expect(within(settlement).queryByRole('group', { name: 'Erik' })).toBeNull()
-    const cards = within(settlement).getAllByRole('group')
-    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['Dina pengar', 'Anna'])
-    expect(within(settlement).getByText('Anna skickar dig')).toBeInTheDocument()
-    expect(within(settlement).getByText('Till matkontot per person')).toBeInTheDocument()
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((i) => text(i)),
+    ).toEqual([`Hyra${sek(12000)}`, `Försäkring${sek(900)}`])
+    expect(within(card).getByRole('button', { name: 'Ta bort Hyra' })).toBeInTheDocument()
+    expect(within(card).queryByText('El')).toBeNull()
+    expect(within(card).getByLabelText('Utgift')).toHaveAttribute(
+      'placeholder',
+      'Utgift, t.ex. Gym',
+    )
+    expect(within(card).getByRole('button', { name: 'Lägg till utgift' })).toBeInTheDocument()
   })
 
-  it('shows the settlement summary on the Avräkning tab', async () => {
+  it('"Resten av hushållet" lists the other participants read-only with their totals', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     renderMonth()
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    await userEvent.click(screen.getByRole('tab', { name: 'Avräkning' }))
-    const settlement = screen.getByRole('tabpanel', { name: 'Avräkning' })
+    const card = await screen.findByRole('region', { name: 'Resten av hushållet' })
+    const rows = within(card).getAllByRole('listitem')
+    expect(rows).toHaveLength(1)
+    expect(text(rows[0]!)).toBe(`AAnnaInkomst ${sek(35000)} · Utgifter ${sek(1240)}`)
+    expect(within(card).queryAllByRole('button')).toHaveLength(0)
+    expect(within(card).queryAllByRole('textbox')).toHaveLength(0)
     expect(
-      within(settlement).getByRole('region', { name: 'Alla behåller i december' }),
+      within(card).getByText(
+        'Var och en lägger in sina egna inkomster och utgifter från sitt konto.',
+      ),
     ).toBeInTheDocument()
+  })
+
+  it('hides "Resten av hushållet" when nobody else is left', async () => {
+    mockHouseholdData({
+      months: [
+        {
+          ...monthDec2026,
+          participantIds: [ids.erik],
+          settlement: {
+            ...monthDec2026.settlement,
+            members: monthDec2026.settlement.members.slice(0, 1),
+          },
+        },
+      ],
+    })
+    renderMonth()
+    await screen.findByRole('region', { name: 'Dina pengar' })
+    expect(screen.queryByRole('region', { name: 'Resten av hushållet' })).toBeNull()
+  })
+
+  it('hides "Dina pengar" when the caller does not take part in the month', async () => {
+    mockHouseholdData({ months: [{ ...monthDec2026, participantIds: [ids.anna] }] })
+    renderMonth()
+    await screen.findByRole('region', { name: 'Matkonto' })
+    expect(screen.queryByRole('region', { name: 'Dina pengar' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Resten av hushållet' })).toBeInTheDocument()
   })
 
   it.each([
@@ -110,63 +186,29 @@ describe('MonthPage', () => {
       expect(await screen.findByText('Avräknad 5 december')).toBeInTheDocument()
     })
 
-    it('hides the edit controls', async () => {
+    it('shows the same figures as text with no editing controls', async () => {
       renderMonth()
-      const panel = await screen.findByRole('tabpanel', { name: 'Utgifter' })
-      expect(screen.queryByRole('button', { name: 'Lägg till' })).not.toBeInTheDocument()
-      expect(within(panel).queryAllByRole('button')).toHaveLength(0)
-      expect(within(panel).getAllByRole('listitem')).toHaveLength(3)
-      await userEvent.click(screen.getByRole('tab', { name: 'Inkomster' }))
-      const incomes = screen.getByRole('tabpanel', { name: 'Inkomster' })
-      expect(within(incomes).queryAllByRole('button')).toHaveLength(0)
-      expect(within(incomes).getAllByRole('listitem')).toHaveLength(2)
+      const mine = await screen.findByRole('region', { name: 'Dina pengar' })
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+      expect(screen.queryAllByRole('button', { name: /^Ta bort / })).toHaveLength(0)
+      expect(screen.queryByRole('button', { name: 'Lägg till utgift' })).toBeNull()
+      expect(screen.queryByLabelText('Matbudget per månad')).toBeNull()
+      expect(screen.queryByLabelText('Månadsinkomst efter skatt')).toBeNull()
+      expect(
+        within(screen.getByRole('region', { name: 'Matkonto' })).getByText(sek(8000)),
+      ).toBeInTheDocument()
+      expect(within(mine).getByText(sek(42000))).toBeInTheDocument()
+      expect(within(mine).getByText(sek(12900))).toBeInTheDocument()
+      expect(within(mine).getAllByRole('listitem')).toHaveLength(2)
+      expect(within(mine).queryAllByRole('button')).toHaveLength(0)
     })
 
-    it('renders the food budget line as plain text', async () => {
+    it('has no "Deltagare…" menu item', async () => {
       renderMonth()
-      const text = `Matbudget ${formatMoney(8000, 'SEK')} · ${formatMoney(4000, 'SEK')} per person`
-      const keepSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
-      expect(await screen.findByText(text, keepSpaces)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: text })).not.toBeInTheDocument()
+      await userEvent.click(await screen.findByRole('button', { name: 'Fler val för månaden' }))
+      await screen.findByRole('menuitem', { name: 'Öppna igen' })
+      expect(screen.queryByRole('menuitem', { name: 'Deltagare…' })).toBeNull()
     })
-
-    it('keeps the Avräkning tab and the transfer strip working', async () => {
-      renderMonth()
-      await userEvent.click(await screen.findByRole('button', { name: /Anna skickar dig/ }))
-      expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      )
-      expect(screen.getByRole('group', { name: 'Dina pengar' })).toBeInTheDocument()
-    })
-  })
-
-  it('has one layout only: no desktop columns', async () => {
-    mockHouseholdData({ months: [monthDec2026] })
-    renderMonth()
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    expect(screen.queryByRole('region', { name: 'Utgifter' })).toBeNull()
-    expect(screen.queryByRole('button', { name: '+ Lägg till' })).toBeNull()
-  })
-
-  it('transfer strip shows the transfer; clicking it selects Avräkning', async () => {
-    mockHouseholdData({ months: [monthDec2026] })
-    renderMonth()
-    const strip = await screen.findByRole('button', { name: /Anna skickar dig/ })
-    expect(strip).toHaveTextContent('1 240 kr')
-    await userEvent.click(strip)
-    expect(screen.getByRole('tab', { name: 'Avräkning' })).toHaveAttribute('aria-selected', 'true')
-  })
-
-  it('pins the transfer strip just above the bottom bar', async () => {
-    mockHouseholdData({ months: [monthDec2026] })
-    renderMonth()
-    const strip = await screen.findByRole('button', { name: /Anna skickar dig/ })
-    const pinned = strip.closest('.fixed')
-    expect(pinned).toHaveClass('bottom-(--bottom-nav-h)')
-    // The bar's raised centre button sticks up 20px; the strip must end above it.
-    expect(strip.parentElement).toHaveClass('pb-6')
-    expect(pinned).not.toHaveClass('top-0')
   })
 
   it('‹ from 2027-01 navigates to 2026-12', async () => {
@@ -175,17 +217,15 @@ describe('MonthPage', () => {
     expect(await screen.findByRole('heading', { name: 'januari 2027' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Föregående månad' }))
     expect(await screen.findByRole('heading', { name: 'december 2026' })).toBeInTheDocument()
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Matkonto' })).toBeInTheDocument()
   })
 
-  it('shows empty texts for a month without entries', async () => {
+  it('shows no expense rows for a month without entries', async () => {
     mockHouseholdData({ months: [{ ...monthDec2026, incomes: [], expenses: [] }] })
     renderMonth()
-    const expenses = await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    expect(within(expenses).getByText('Inga utgifter än')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Inkomster' }))
-    const incomes = screen.getByRole('tabpanel', { name: 'Inkomster' })
-    expect(within(incomes).getByText('Inga inkomster än')).toBeInTheDocument()
+    const card = await screen.findByRole('region', { name: 'Dina pengar' })
+    expect(within(card).getByLabelText('Månadsinkomst efter skatt')).toHaveValue('0')
+    expect(within(card).queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('a month that does not exist shows "december 2026 finns inte än"', async () => {

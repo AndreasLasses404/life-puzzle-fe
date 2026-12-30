@@ -21,7 +21,7 @@ async function openConfirm() {
     routes: appRoutes,
     route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
   })
-  await screen.findByRole('tabpanel', { name: 'Utgifter' })
+  await screen.findByRole('heading', { name: 'Matkonto' })
   await userEvent.click(screen.getByRole('button', { name: 'Fler val för månaden' }))
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Ta bort månad' }))
   return screen.findByRole('alertdialog', { name: 'Ta bort månad?' })
@@ -32,7 +32,7 @@ async function openMenu() {
     routes: appRoutes,
     route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
   })
-  await screen.findByRole('tabpanel', { name: 'Utgifter' })
+  await screen.findByRole('heading', { name: 'Matkonto' })
   await userEvent.click(screen.getByRole('button', { name: 'Fler val för månaden' }))
 }
 
@@ -56,6 +56,7 @@ describe('MonthMenu', () => {
     const bodies = captureStatus()
     await openMenu()
     expect(screen.getByRole('menuitem', { name: 'Ta bort månad' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Deltagare…' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Öppna igen' })).not.toBeInTheDocument()
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Markera som avräknad' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Markera som avräknad?' })
@@ -74,6 +75,14 @@ describe('MonthMenu', () => {
     expect(bodies).toEqual([])
   })
 
+  it('"Deltagare…" opens the food budget and participants sheet', async () => {
+    await openMenu()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Deltagare…' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Matbudget och deltagare' }),
+    ).toBeInTheDocument()
+  })
+
   it('offers "Markera som avräknad" for a New month too', async () => {
     mockHouseholdData({ months: [{ ...monthDec2026, status: 'New' }] })
     await openMenu()
@@ -88,6 +97,7 @@ describe('MonthMenu', () => {
     await openMenu()
     expect(screen.queryByRole('menuitem', { name: 'Markera som avräknad' })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Ta bort månad' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Deltagare…' })).not.toBeInTheDocument()
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Öppna igen' }))
     await waitFor(() => expect(bodies).toEqual([{ status: 'Open' }]))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -122,6 +132,6 @@ describe('MonthMenu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Avbryt' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(deleted).toEqual([])
-    expect(screen.getByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
   })
 })

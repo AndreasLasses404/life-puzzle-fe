@@ -51,7 +51,7 @@ describe('SettlementSummaryCard', () => {
       within(row('Mira → Alex')).getByText(formatMoney(3485, 'SEK'), keepSpaces),
     ).toBeInTheDocument()
     expect(
-      within(row('Till matkontot per person')).getByText(formatMoney(3000, 'SEK'), keepSpaces),
+      within(row('Alla skickar till matkontot')).getByText(formatMoney(3000, 'SEK'), keepSpaces),
     ).toBeInTheDocument()
   })
 
@@ -63,7 +63,7 @@ describe('SettlementSummaryCard', () => {
     expect(screen.getByText(formatMoney(13760, 'EUR'), keepSpaces)).toBeInTheDocument()
     const row = (label: string) => screen.getByText(label).closest('li') as HTMLElement
     expect(within(row('Mira → Alex')).getByText(/€/)).toBeInTheDocument()
-    expect(within(row('Till matkontot per person')).getByText(/€/)).toBeInTheDocument()
+    expect(within(row('Alla skickar till matkontot')).getByText(/€/)).toBeInTheDocument()
     expect(screen.queryByText(/kr/)).toBeNull()
   })
 
@@ -132,7 +132,7 @@ describe('SettlementSummaryCard', () => {
         monthName="december"
       />,
     )
-    expect(screen.getByText('Alla är jämnt')).toBeInTheDocument()
+    expect(screen.getByText('Redan jämnt, ingen överföring mellan er')).toBeInTheDocument()
     expect(screen.queryByText(/→/)).toBeNull()
   })
 

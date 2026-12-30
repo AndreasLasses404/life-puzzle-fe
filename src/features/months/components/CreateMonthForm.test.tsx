@@ -131,7 +131,7 @@ describe('CreateMonthForm', () => {
     await userEvent.type(screen.getByLabelText('Matbudget'), '7000')
     await userEvent.click(child)
     await userEvent.click(screen.getByRole('button', { name: 'Skapa månad' }))
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(posts.month).toEqual([
       { year: 2027, month: 2, foodBudget: 7000, participantIds: [ids.erik, ids.anna, ids.mio] },
     ])
@@ -157,7 +157,7 @@ describe('CreateMonthForm', () => {
     await userEvent.type(budget, '7500')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Anna' }))
     await userEvent.click(screen.getByRole('button', { name: 'Skapa månad' }))
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(posts.month).toEqual([
       { year: 2027, month: 2, foodBudget: 7500, participantIds: [ids.erik] },
     ])
@@ -206,7 +206,7 @@ describe('CreateMonthForm', () => {
     const posts = mockBackend({ monthStatus: 409 })
     await openForm()
     await userEvent.click(screen.getByRole('button', { name: 'Skapa månad' }))
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(posts.month).toHaveLength(1)
   })
 })

@@ -4,7 +4,7 @@ import { mockApi } from './fixtures/mockApi'
 
 const january = `/hushall/${household.id}/ekonomi/manad/2027-01`
 
-/** Entries also show in the settlement panel; take the one on screen. */
+/** Take the entry that is on screen. */
 const visible = (page: Page, text: string): Locator =>
   page.getByText(text, { exact: true }).locator('visible=true')
 
@@ -20,7 +20,8 @@ test('creates January as a copy of December in one click', async ({ page }) => {
 
   await expect(visible(page, 'Hyra').first()).toBeVisible()
   await expect(visible(page, 'Försäkring').first()).toBeVisible()
-  await expect(visible(page, 'El').first()).toBeVisible()
+  // Anna's own entries are not listed, only her totals under "Resten av hushållet".
+  await expect(page.getByRole('region', { name: 'Resten av hushållet' })).toBeVisible()
 })
 
 test('creates an empty January from the plain form', async ({ page }) => {

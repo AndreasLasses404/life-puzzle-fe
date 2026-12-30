@@ -25,9 +25,11 @@ import { isSettled, MonthStatus } from '../domain/monthStatus'
 interface Props {
   householdId: string
   month: Pick<MonthDetailResponse, 'id' | 'year' | 'month' | 'status'>
+  /** Opens the sheet that edits the month's participants. */
+  onEditParticipants: () => void
 }
 
-export function MonthMenu({ householdId, month }: Props) {
+export function MonthMenu({ householdId, month, onEditParticipants }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [settling, setSettling] = useState(false)
   const deleteMonth = useDeleteMonth(householdId)
@@ -48,6 +50,7 @@ export function MonthMenu({ householdId, month }: Props) {
             </DropdownMenuItem>
           ) : (
             <>
+              <DropdownMenuItem onSelect={onEditParticipants}>Deltagare…</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setSettling(true)}>
                 Markera som avräknad
               </DropdownMenuItem>

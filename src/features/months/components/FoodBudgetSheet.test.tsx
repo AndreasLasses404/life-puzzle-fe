@@ -15,8 +15,9 @@ async function openSheet() {
     routes: appRoutes,
     route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
   })
-  await screen.findByRole('tabpanel', { name: 'Utgifter' })
-  await userEvent.click(screen.getByRole('button', { name: /^Matbudget/ }))
+  await screen.findByRole('heading', { name: 'Matkonto' })
+  await userEvent.click(screen.getByRole('button', { name: 'Fler val för månaden' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Deltagare…' }))
   return screen.findByRole('dialog', { name: 'Matbudget och deltagare' })
 }
 

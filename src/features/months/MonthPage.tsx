@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { EntryList } from '@/features/entries/components/EntryList'
 import { canWriteEntry } from '@/features/entries/domain/entryWriteAccess'
-import { EntrySheet, type EntrySheetInitial } from '@/features/entries/components/EntrySheet'
-import type { EntryKind } from '@/features/entries/entryKind'
+import { totalAmount } from '@/features/entries/domain/incomeSavePlan'
+import { EntrySheet } from '@/features/entries/components/EntrySheet'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
 import { useMembers } from '@/features/members/api/useMembers'
-import { memberNameMap } from '@/features/members/memberNames'
-import { SettlementView } from '@/features/settlement/components/SettlementView'
-import { TransferStrip } from '@/features/settlement/components/TransferStrip'
-import type { MemberResponse, MonthDetailResponse } from '@/shared/api/types'
+import { memberNameMap, nameOf } from '@/features/members/memberNames'
+import { SettlementSummaryCard } from '@/features/settlement/components/SettlementSummaryCard'
+import type { MemberResponse, MonthDetailResponse, MonthEntryResponse } from '@/shared/api/types'
 import {
   currentYearMonth,
   fromRouteParam,
@@ -17,22 +15,20 @@ import {
   toRouteParam,
   type YearMonth,
 } from '@/shared/domain/yearMonth'
-import { Button } from '@/shared/ui/button'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useMonthByYearMonth } from './api/useMonthByYearMonth'
-import { FoodBudgetLine } from './components/FoodBudgetLine'
 import { useAllMonthsView } from './allMonthsView'
 import { AllMonthsToggle } from './components/AllMonthsToggle'
+import { FoodAccountCard } from './components/FoodAccountCard'
 import { FoodBudgetSheet } from './components/FoodBudgetSheet'
+import { MemberMoneyCard } from './components/MemberMoneyCard'
 import { MissingMonth } from './components/MissingMonth'
 import { MonthHeader } from './components/MonthHeader'
 import { MonthHistoryList } from './components/MonthHistoryList'
 import { MonthMenu } from './components/MonthMenu'
+import { RestOfHouseholdCard } from './components/RestOfHouseholdCard'
 import { formatMonthStatus, isSettled } from './domain/monthStatus'
-
-type TabValue = 'utgifter' | 'inkomster' | 'avrakning'
 
 export function MonthPage() {
   const { yearMonth = '' } = useParams()
@@ -63,6 +59,19 @@ function ListSkeleton() {
   )
 }
 
+function PageHeader({ participantCount }: { participantCount?: number }) {
+  return (
+    <header className="flex flex-col gap-0.5">
+      <h1 className="text-[26px] font-extrabold tracking-tight">Ekonomi</h1>
+      {participantCount !== undefined && (
+        <p className="text-sm text-muted-foreground">
+          {`${participantCount} ${participantCount === 1 ? 'person delar' : 'personer delar'}`}
+        </p>
+      )}
+    </header>
+  )
+}
+
 function MonthView({
   householdId,
   myMemberId,
@@ -79,25 +88,24 @@ function MonthView({
   const [editingFoodBudget, setEditingFoodBudget] = useState(false)
   return (
     <div className="flex flex-col gap-4">
+      <PageHeader participantCount={month?.participantIds.length} />
       <MonthHeader
         householdId={householdId}
         ym={ym}
         statusLabel={month && formatMonthStatus(month.status, month.settledAtUtc, ym)}
         actions={
           <>
-            {month && <MonthMenu householdId={householdId} month={month} />}
+            {month && (
+              <MonthMenu
+                householdId={householdId}
+                month={month}
+                onEditParticipants={() => setEditingFoodBudget(true)}
+              />
+            )}
             <AllMonthsToggle />
           </>
         }
-      >
-        {month && (
-          <FoodBudgetLine
-            foodBudget={month.foodBudget}
-            perPerson={month.settlement.foodSharePerMember}
-            onClick={isSettled(month.status) ? undefined : () => setEditingFoodBudget(true)}
-          />
-        )}
-      </MonthHeader>
+      />
       {(lookup.status === 'loading' || (month && namesPending)) && <ListSkeleton />}
       {lookup.status === 'missing' && <MissingMonth householdId={householdId} ym={ym} />}
       {lookup.status === 'error' && <ErrorRetry error={lookup.error} onRetry={lookup.refetch} />}
@@ -126,6 +134,10 @@ function MonthView({
   )
 }
 
+function totalOf(entries: MonthEntryResponse[], memberId: string): number {
+  return totalAmount(entries.filter((e) => e.memberId === memberId))
+}
+
 function MonthContent({
   householdId,
   members,
@@ -141,89 +153,74 @@ function MonthContent({
 }) {
   const household = useCurrentHousehold()
   const editable = !isSettled(month.status)
-  const [tab, setTab] = useState<TabValue>('utgifter')
   const membersById = new Map(members.map((m) => [m.id, m]))
   const canWrite = (memberId: string) =>
     canWriteEntry(household.memberId, household.role, membersById.get(memberId))
-  const canAdd = month.participantIds.some(canWrite)
-  const [sheet, setSheet] = useState<{ initial: EntrySheetInitial; open: boolean } | null>(null)
-  const openSheet = (initial: EntrySheetInitial) => setSheet({ initial, open: true })
-  const add = (kind: EntryKind) => () => openSheet({ kind })
-  const expenses = (
-    <EntryList
-      entries={month.expenses}
-      memberNames={memberNames}
-      emptyText="Inga utgifter än"
-      onSelect={editable ? (entry) => openSheet({ kind: 'expense', entry }) : undefined}
-      canSelect={(entry) => canWrite(entry.memberId)}
-    />
-  )
-  const incomes = (
-    <EntryList
-      entries={month.incomes}
-      memberNames={memberNames}
-      emptyText="Inga inkomster än"
-      onSelect={editable ? (entry) => openSheet({ kind: 'income', entry }) : undefined}
-      canSelect={(entry) => canWrite(entry.memberId)}
-    />
-  )
-  const settlement = (
-    <SettlementView
-      settlement={month.settlement}
-      memberNames={memberNames}
-      monthName={monthName(month.month)}
-      myMemberId={myMemberId}
-    />
-  )
+  const [sheet, setSheet] = useState<{ entry: MonthEntryResponse; open: boolean } | null>(null)
+  const editExpense = (entry: MonthEntryResponse) => setSheet({ entry, open: true })
+
+  const caller = month.participantIds.includes(myMemberId)
+    ? { id: myMemberId, name: nameOf(memberNames, myMemberId) }
+    : null
+  // Every other participant, in the settlement's order (any the settlement lacks come last).
+  const rank = (id: string) => {
+    const i = month.settlement.members.findIndex((m) => m.memberId === id)
+    return i < 0 ? month.settlement.members.length : i
+  }
+  const others = month.participantIds
+    .filter((id) => id !== myMemberId)
+    .sort((a, b) => rank(a) - rank(b))
+    .map((id) => {
+      const figures = month.settlement.members.find((m) => m.memberId === id)
+      return {
+        memberId: id,
+        name: nameOf(memberNames, id, figures?.name),
+        totalIncome: figures?.totalIncome ?? totalOf(month.incomes, id),
+        totalExpenses: figures?.totalExpenses ?? totalOf(month.expenses, id),
+      }
+    })
+  const writable = others.filter((m) => canWrite(m.memberId))
+  const readOnly = others.filter((m) => !canWrite(m.memberId))
 
   return (
     <>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)}>
-        <TabsList className="h-auto w-full rounded-[14px] bg-secondary p-1">
-          <TabsTrigger value="utgifter">Utgifter</TabsTrigger>
-          <TabsTrigger value="inkomster">Inkomster</TabsTrigger>
-          <TabsTrigger value="avrakning">Avräkning</TabsTrigger>
-        </TabsList>
-        {/* Room for the pinned strip and the add button below the last row. */}
-        <div className="pb-48">
-          <TabsContent value="utgifter" aria-label="Utgifter">
-            {expenses}
-          </TabsContent>
-          <TabsContent value="inkomster" aria-label="Inkomster">
-            {incomes}
-          </TabsContent>
-          <TabsContent value="avrakning" aria-label="Avräkning">
-            {settlement}
-          </TabsContent>
-        </div>
-        <div className="pointer-events-none fixed inset-x-0 bottom-(--bottom-nav-h) mx-auto flex max-w-md flex-col items-end gap-3">
-          {editable && canAdd && (
-            <Button
-              type="button"
-              size="icon"
-              aria-label="Lägg till"
-              onClick={add(tab === 'inkomster' ? 'income' : 'expense')}
-              className="pointer-events-auto mr-4 size-14 rounded-full text-2xl shadow-lg"
-            >
-              +
-            </Button>
-          )}
-          <div className="pointer-events-auto w-full px-5 pb-6">
-            <TransferStrip
-              transfers={month.settlement.transfers}
-              memberNames={memberNames}
-              onOpen={() => setTab('avrakning')}
-              myMemberId={myMemberId}
-            />
-          </div>
-        </div>
-      </Tabs>
+      <SettlementSummaryCard
+        settlement={month.settlement}
+        memberNames={memberNames}
+        monthName={monthName(month.month)}
+        myMemberId={myMemberId}
+      />
+      <FoodAccountCard householdId={householdId} month={month} editable={editable} />
+      {caller && (
+        <MemberMoneyCard
+          householdId={householdId}
+          month={month}
+          member={caller}
+          title="Dina pengar"
+          expensesTitle="Dina utgifter"
+          editable={editable}
+          onEditExpense={editExpense}
+        />
+      )}
+      {writable.map((m) => (
+        <MemberMoneyCard
+          key={m.memberId}
+          householdId={householdId}
+          month={month}
+          member={{ id: m.memberId, name: m.name }}
+          title={m.name}
+          expensesTitle="Utgifter"
+          editable={editable}
+          onEditExpense={editExpense}
+        />
+      ))}
+      <RestOfHouseholdCard members={readOnly} />
       {sheet && (
         <EntrySheet
           householdId={householdId}
           month={month}
           members={members}
-          initial={sheet.initial}
+          initial={{ kind: 'expense', entry: sheet.entry }}
           open={sheet.open}
           onOpenChange={(open) => setSheet((prev) => prev && { ...prev, open })}
         />
