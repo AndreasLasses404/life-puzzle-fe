@@ -13,44 +13,54 @@ import { paths } from '@/shared/routes/paths'
 /** Colour pair of a section's icon tile in the features sheet. */
 export type TileTone = 'navy' | 'blue' | 'gold' | 'rose'
 
+export type SectionKey = 'economy' | 'groceries' | 'schedule' | 'pantry'
+
 export interface HouseholdSection {
+  key: SectionKey
   label: string
   icon: ComponentType<LucideProps>
   /** Section root; the section is active for every URL below it. */
   to: (householdId: string) => string
-  /** One line under the label in the features sheet. */
-  subtitle: string
+  /**
+   * Static line under the label in the features sheet. Shown while the section's live status
+   * loads or fails to load, and matched by the sheet's search.
+   */
+  description: string
   tone: TileTone
 }
 
 /** Live sections of a household, in sheet order. Move an entry up from `comingSoonSections` when it ships. */
 export const householdSections: readonly HouseholdSection[] = [
   {
+    key: 'economy',
     label: 'Ekonomi',
     icon: Wallet,
     to: paths.economy,
-    subtitle: 'Månadens pengar och överföringar',
+    description: 'Månadens pengar och överföringar',
     tone: 'navy',
   },
   {
+    key: 'groceries',
     label: 'Inköpslista',
     icon: ShoppingCart,
     to: paths.groceryLists,
-    subtitle: 'Det ni behöver handla',
+    description: 'Det ni behöver handla',
     tone: 'gold',
   },
   {
+    key: 'schedule',
     label: 'Schema',
     icon: CalendarDays,
     to: paths.schedule,
-    subtitle: 'Vad som händer i veckan',
+    description: 'Vad som händer i veckan',
     tone: 'blue',
   },
   {
+    key: 'pantry',
     label: 'Skafferi',
     icon: Package,
     to: paths.pantry,
-    subtitle: 'Vad ni har hemma',
+    description: 'Vad ni har hemma',
     tone: 'rose',
   },
 ]
