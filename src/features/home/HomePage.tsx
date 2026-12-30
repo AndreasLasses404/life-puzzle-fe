@@ -30,6 +30,10 @@ export function HomePage() {
   const myRow = memberId
     ? month?.settlement.members.find((m) => m.memberId === memberId)
     : undefined
+  const foodTodo =
+    month?.status === 'Open' && myRow && myRow.foodAccountTransfer > 0
+      ? { amount: myRow.foodAccountTransfer, to: monthPath }
+      : undefined
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -62,7 +66,7 @@ export function HomePage() {
         {month && <FoodAccountCard month={month} to={monthPath} />}
         {month && <HouseholdIncomeCard month={month} to={monthPath} />}
       </div>
-      <NeedsAttentionCard householdId={householdId} />
+      <NeedsAttentionCard householdId={householdId} foodTodo={foodTodo} />
     </div>
   )
 }
