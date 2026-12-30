@@ -192,7 +192,7 @@ describe('HouseholdLayout realtime', () => {
     expect(screen.queryByText('Behöver åtgärd')).toBeNull()
     mockPantryData([pantryMilk])
     act(() => hub.emit('PantryItemCreated', pantryMilk))
-    expect(await screen.findByRole('link', { name: /Behöver åtgärd/ })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Behöver åtgärd' })).toBeInTheDocument()
   })
 
   it('leaves the household when the layout unmounts', async () => {
