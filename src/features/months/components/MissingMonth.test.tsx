@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -115,8 +115,8 @@ describe('MissingMonth', () => {
     const backend = mockBackend()
     open('2027-01')
     await userEvent.click(await screen.findByRole('button', { name: 'Skapa januari' }))
-    const panel = await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    expect(within(panel).getByText('Hyra')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Matkonto' })
+    expect(screen.getByText('Hyra')).toBeInTheDocument()
     expect(backend.requests).toEqual(['POST /months/next'])
     expect(backend.nextBodies).toEqual([''])
   })
@@ -135,7 +135,7 @@ describe('MissingMonth', () => {
     const backend = mockBackend({ existsOnServer: true })
     open('2027-01')
     await userEvent.click(await screen.findByRole('button', { name: 'Skapa januari' }))
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(backend.requests).toEqual([])
   })
 
@@ -152,7 +152,7 @@ describe('MissingMonth', () => {
     const backend = mockBackend({ next: 'alreadyExists' })
     open('2027-01')
     await userEvent.click(await screen.findByRole('button', { name: 'Skapa januari' }))
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(backend.requests).toEqual(['POST /months/next'])
   })
 

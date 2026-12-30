@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { household } from '../src/test/msw/fixtures'
 import { mockApi } from './fixtures/mockApi'
 
-/** The amount also shows in the settlement panel; take the one on screen. */
+/** An amount can show in more than one card; take the first one on screen. */
 const visible = (page: Page, text: string | RegExp): Locator =>
   page.getByText(text).locator('visible=true').first()
 
@@ -26,10 +26,9 @@ test('quick add: a new expense appears and the transfer changes', async ({ page 
   await expect(visible(page, 'Hyra')).toBeVisible()
   await expect(visible(page, /1\s240\s?kr/)).toBeVisible()
 
-  await page.getByRole('button', { name: 'Lägg till', exact: true }).click()
-  await page.getByLabel('Belopp').fill('450')
-  await page.getByLabel('Beskrivning').fill('Internet')
-  await page.getByRole('dialog').getByRole('button', { name: 'Lägg till', exact: true }).click()
+  await page.getByLabel('Utgift', { exact: true }).fill('Internet')
+  await page.getByLabel('Belopp', { exact: true }).fill('450')
+  await page.getByRole('button', { name: 'Lägg till utgift' }).click()
 
   await expect(visible(page, 'Internet')).toBeVisible()
   await expect(visible(page, /1\s690\s?kr/)).toBeVisible()

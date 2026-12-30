@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -111,8 +111,8 @@ describe('"+ Ny månad" button', () => {
     open('2026-12')
     await userEvent.click(await screen.findByRole('button', NEW_MONTH))
     expect(await screen.findByRole('heading', { name: 'januari 2027' })).toBeInTheDocument()
-    const panel = await screen.findByRole('tabpanel', { name: 'Utgifter' })
-    expect(within(panel).getByText('Hyra')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Matkonto' })
+    expect(screen.getByText('Hyra')).toBeInTheDocument()
     expect(backend.requests).toEqual(['POST /months/next'])
     expect(backend.nextBodies).toEqual([''])
     expect(screen.getByRole('button', NEW_MONTH)).toBeEnabled()
@@ -138,7 +138,7 @@ describe('"+ Ny månad" button', () => {
     open('2026-12')
     await userEvent.click(await screen.findByRole('button', NEW_MONTH))
     expect(await screen.findByRole('heading', { name: 'januari 2027' })).toBeInTheDocument()
-    expect(await screen.findByRole('tabpanel', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -231,14 +231,14 @@ describe('copied-from note', () => {
   it('is hidden for a month that was not copied', async () => {
     mockHouseholdData({ months: [monthDec2026] })
     open('2026-12')
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    await screen.findByRole('heading', { name: 'Matkonto' })
     expect(screen.queryByText(/Kopierad från/)).not.toBeInTheDocument()
   })
 
   it('is hidden when copiedFromMonthId is null', async () => {
     mockHouseholdData({ months: [monthDec2026, janMonth({ copiedFromMonthId: null })] })
     open('2027-01')
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    await screen.findByRole('heading', { name: 'Matkonto' })
     expect(screen.queryByText(/Kopierad från/)).not.toBeInTheDocument()
   })
 
@@ -250,7 +250,7 @@ describe('copied-from note', () => {
       ],
     })
     open('2027-01')
-    await screen.findByRole('tabpanel', { name: 'Utgifter' })
+    await screen.findByRole('heading', { name: 'Matkonto' })
     expect(screen.queryByText(/Kopierad från/)).not.toBeInTheDocument()
   })
 })

@@ -48,7 +48,7 @@ describe('All months view', () => {
     renderMonth()
     const toggle = await screen.findByRole('button', { name: 'Alla månader' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await screen.findByRole('tab', { name: 'Utgifter' })
+    await screen.findByRole('heading', { name: 'Matkonto' })
 
     await userEvent.click(toggle)
     expect(await screen.findByText('Tryck på en månad för att öppna den')).toBeInTheDocument()
@@ -56,13 +56,13 @@ describe('All months view', () => {
       'aria-pressed',
       'true',
     )
-    expect(screen.queryByRole('tab', { name: 'Utgifter' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Matkonto' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Lägg till' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Föregående månad' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Matbudget/ })).toBeNull()
+    expect(screen.queryByLabelText('Matbudget per månad')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Alla månader' }))
-    expect(await screen.findByRole('tab', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Alla månader' })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -124,7 +124,7 @@ describe('All months view', () => {
     expect(nov).toHaveAttribute('href', `/hushall/${household.id}/ekonomi/manad/2026-11`)
     await userEvent.click(nov)
     expect(await screen.findByRole('heading', { name: 'november 2026' })).toBeInTheDocument()
-    expect(await screen.findByRole('tab', { name: 'Utgifter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Matkonto' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Alla månader' })).toHaveAttribute(
       'aria-pressed',
       'false',

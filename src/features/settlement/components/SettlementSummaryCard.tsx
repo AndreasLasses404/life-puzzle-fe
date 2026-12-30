@@ -55,7 +55,7 @@ export function SettlementSummaryCard({
       )}
       <ul className="mt-3.5 flex flex-col gap-2">
         {settlement.transfers.length === 0 ? (
-          <Row>Alla är jämnt</Row>
+          <Row>Redan jämnt, ingen överföring mellan er</Row>
         ) : (
           settlement.transfers.map((t) => {
             const label = transferLabel(t, name, myMemberId)
@@ -70,7 +70,7 @@ export function SettlementSummaryCard({
           })
         )}
         <Row
-          label="Till matkontot per person"
+          label="Alla skickar till matkontot"
           icon={<ShoppingCart aria-hidden className="size-[18px] text-gold" />}
           amount={settlement.foodSharePerMember}
         />

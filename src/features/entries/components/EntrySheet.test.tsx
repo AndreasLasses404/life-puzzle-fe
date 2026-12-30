@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
+import { createQueryClient } from '@/app/queryClient'
+import { monthKeys } from '@/features/months/api/monthKeys'
+import { CurrentHouseholdContext } from '@/features/households/CurrentHouseholdContext'
+import type { HouseholdResponse, MemberResponse, MonthDetailResponse } from '@/shared/api/types'
 import {
   API_BASE_URL,
   household,
@@ -14,21 +18,42 @@ import {
 import { mockHouseholdData, page } from '@/test/msw/layoutHandlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
+import { EntrySheet } from './EntrySheet'
 
 const monthBase = `${API_BASE_URL}/api/households/${household.id}/months/${ids.monthDec2026}`
 
+/** The month page; the sheet there only edits an entry, tapped in the caller's own card. */
 async function openMonth() {
   renderWithProviders(null, {
     routes: appRoutes,
     route: `/hushall/${household.id}/ekonomi/manad/2026-12`,
   })
-  await screen.findByRole('tabpanel', { name: 'Utgifter' })
+  return screen.findByRole('region', { name: 'Dina pengar' })
 }
 
-async function openAddSheet() {
-  await openMonth()
-  await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
-  return screen.findByRole('dialog', { name: 'Ny utgift' })
+/** The sheet in add mode, on its own: the month page has no way to open it. */
+async function openAddSheet({
+  month = monthDec2026 as MonthDetailResponse,
+  members = [ownerMember, partnerMember] as MemberResponse[],
+  caller = household as HouseholdResponse,
+  queryClient = createQueryClient({ queryRetry: 0 }),
+} = {}) {
+  const onOpenChange = vi.fn()
+  renderWithProviders(
+    <CurrentHouseholdContext.Provider value={caller}>
+      <EntrySheet
+        householdId={household.id}
+        month={month}
+        members={members}
+        initial={{ kind: 'expense' }}
+        open
+        onOpenChange={onOpenChange}
+      />
+    </CurrentHouseholdContext.Provider>,
+    { queryClient },
+  )
+  const dialog = await screen.findByRole('dialog', { name: 'Ny utgift' })
+  return { dialog, onOpenChange, queryClient }
 }
 
 function captureRequest(
@@ -60,7 +85,7 @@ describe('EntrySheet', () => {
 
   it('adds an expense with the member pre-selected and closes', async () => {
     const calls = captureRequest('post', 'expenses', 201, undefined)
-    const dialog = await openAddSheet()
+    const { dialog, onOpenChange } = await openAddSheet()
     expect(within(dialog).getByRole('radio', { name: 'Erik' })).toBeChecked()
     expect(within(dialog).getByLabelText('Belopp')).toHaveFocus()
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
@@ -69,12 +94,12 @@ describe('EntrySheet', () => {
     await waitFor(() =>
       expect(calls).toEqual([{ memberId: ids.erik, description: 'Internet', amount: 450 }]),
     )
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 
   it('the Inkomst segment posts to incomes', async () => {
     const calls = captureRequest('post', 'incomes', 201, undefined)
-    const dialog = await openAddSheet()
+    const { dialog } = await openAddSheet()
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Inkomst' }))
     expect(screen.getByRole('dialog', { name: 'Ny inkomst' })).toBeInTheDocument()
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '1 000,50')
@@ -87,16 +112,11 @@ describe('EntrySheet', () => {
 
   it('when the caller is not a participant nothing is pre-selected and submitting shows "Välj vem"', async () => {
     const calls = captureRequest('post', 'expenses', 201, undefined)
-    mockHouseholdData({
-      months: [{ ...monthDec2026, participantIds: [ids.anna] }],
+    // Unlinked, so the owner may write for Anna.
+    const { dialog } = await openAddSheet({
+      month: { ...monthDec2026, participantIds: [ids.anna] },
+      members: [ownerMember, { ...partnerMember, isLinked: false }],
     })
-    // Unlinked, so the owner may write for Anna and the add button shows.
-    server.use(
-      http.get(`${API_BASE_URL}/api/households/${household.id}/members`, () =>
-        HttpResponse.json(page([ownerMember, { ...partnerMember, isLinked: false }])),
-      ),
-    )
-    const dialog = await openAddSheet()
     expect(within(dialog).getByRole('radio', { name: 'Anna' })).not.toBeChecked()
     expect(within(dialog).queryByRole('radio', { checked: true, name: /Erik|Anna/ })).toBeNull()
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '100')
@@ -108,7 +128,7 @@ describe('EntrySheet', () => {
 
   it('amount "12,345" shows "Högst två decimaler" and does not POST', async () => {
     const calls = captureRequest('post', 'expenses', 201, undefined)
-    const dialog = await openAddSheet()
+    const { dialog } = await openAddSheet()
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '12,345')
     await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'X')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
@@ -118,9 +138,8 @@ describe('EntrySheet', () => {
 
   it('tapping a row opens the sheet pre-filled; saving PUTs the entry', async () => {
     const calls = captureRequest('put', `expenses/${ids.rentErik}`)
-    await openMonth()
-    const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
-    await userEvent.click(within(panel).getByRole('button', { name: /Hyra/ }))
+    const card = await openMonth()
+    await userEvent.click(within(card).getByText('Hyra'))
     const dialog = await screen.findByRole('dialog', { name: 'Ändra utgift' })
     expect(within(dialog).getByLabelText('Belopp')).toHaveValue('12000')
     expect(within(dialog).getByLabelText('Beskrivning')).toHaveValue('Hyra')
@@ -145,30 +164,22 @@ describe('EntrySheet', () => {
         },
       ],
     })
-    await openMonth()
-    const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
-    await userEvent.click(within(panel).getByRole('button', { name: /Hyra/ }))
+    const card = await openMonth()
+    await userEvent.click(within(card).getByText('Hyra'))
     const dialog = await screen.findByRole('dialog', { name: 'Ändra utgift' })
     expect(within(dialog).getByLabelText('Belopp')).toHaveValue('1240,50')
   })
 
   it("pre-selects the caller (not the signed-in user's name) when adding", async () => {
-    mockHouseholdData({ months: [monthDec2026] })
-    server.use(
-      http.get(`${API_BASE_URL}/api/households/${household.id}`, () =>
-        HttpResponse.json({ ...household, memberId: ids.anna }),
-      ),
-    )
-    const dialog = await openAddSheet()
+    const { dialog } = await openAddSheet({ caller: { ...household, memberId: ids.anna } })
     expect(within(dialog).getByRole('radio', { name: 'Anna' })).toBeChecked()
     expect(within(dialog).queryByRole('radio', { name: 'Erik' })).toBeNull()
   })
 
   it('Ta bort asks for confirmation, then DELETEs and closes', async () => {
     const calls = captureRequest('delete', `expenses/${ids.rentErik}`)
-    await openMonth()
-    const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
-    await userEvent.click(within(panel).getByRole('button', { name: /Hyra/ }))
+    const card = await openMonth()
+    await userEvent.click(within(card).getByText('Hyra'))
     const dialog = await screen.findByRole('dialog', { name: 'Ändra utgift' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ta bort' }))
     const confirm = await screen.findByRole('alertdialog', { name: 'Ta bort posten?' })
@@ -179,22 +190,16 @@ describe('EntrySheet', () => {
   })
 
   it('a 404 on create shows a "Hittades inte." toast, closes and refetches the months list', async () => {
-    const listCalls = vi.fn()
-    server.use(
-      http.get(`${API_BASE_URL}/api/households/${household.id}/months`, () => {
-        listCalls()
-        return HttpResponse.json(page([monthDec2026]))
-      }),
-    )
+    const queryClient = createQueryClient({ queryRetry: 0 })
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
     captureRequest('post', 'expenses', 404)
-    const dialog = await openAddSheet()
-    const before = listCalls.mock.calls.length
+    const { dialog, onOpenChange } = await openAddSheet({ queryClient })
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
     await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
     expect(await screen.findByText('Hittades inte.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await waitFor(() => expect(listCalls.mock.calls.length).toBeGreaterThan(before))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: monthKeys.list(household.id) })
   })
 
   describe('write access', () => {
@@ -231,94 +236,54 @@ describe('EntrySheet', () => {
       ],
     }
 
-    function mockMembersWithLiv() {
+    it('as the owner, unlinked Liv rows open the sheet and Liv is in the picker without Anna', async () => {
+      mockHouseholdData({ months: [monthWithLiv] })
       server.use(
         http.get(`${base}/members`, () =>
           HttpResponse.json(page([ownerMember, partnerMember, liv])),
         ),
       )
-    }
-
-    it('as the owner, linked Anna rows are plain rows and Erik rows are buttons', async () => {
       await openMonth()
-      const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
-      expect(within(panel).getByRole('button', { name: /Hyra/ })).toBeInTheDocument()
-      expect(within(panel).queryByRole('button', { name: /El/ })).toBeNull()
-      const row = within(panel).getByText('El')
-      expect(within(panel).getAllByText('Anna').length).toBeGreaterThan(0)
-      await userEvent.click(row)
-      expect(screen.queryByRole('dialog')).toBeNull()
-    })
-
-    it('as the owner, unlinked Liv rows are clickable and Liv is in the picker without Anna', async () => {
-      mockHouseholdData({ months: [monthWithLiv] })
-      mockMembersWithLiv()
-      await openMonth()
-      const panel = screen.getByRole('tabpanel', { name: 'Utgifter' })
-      expect(within(panel).queryByRole('button', { name: /El/ })).toBeNull()
-      await userEvent.click(within(panel).getByRole('button', { name: /Present/ }))
+      const livCard = await screen.findByRole('region', { name: 'Liv' })
+      await userEvent.click(within(livCard).getByText('Present'))
       const edit = await screen.findByRole('dialog', { name: 'Ändra utgift' })
       expect(within(edit).getByRole('radio', { name: 'Liv' })).toBeChecked()
-      await userEvent.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(within(edit).queryByRole('radio', { name: 'Anna' })).toBeNull()
+      expect(within(edit).getByRole('radio', { name: 'Erik' })).toBeInTheDocument()
+    })
 
-      await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
-      const dialog = await screen.findByRole('dialog', { name: 'Ny utgift' })
+    it('as the owner the picker offers the unlinked Liv and the owner, not linked Anna', async () => {
+      const { dialog } = await openAddSheet({
+        month: monthWithLiv,
+        members: [ownerMember, partnerMember, liv],
+      })
       const picker = within(dialog).getByRole('radiogroup', { name: 'Vem' })
       expect(within(picker).getByRole('radio', { name: 'Erik' })).toBeInTheDocument()
       expect(within(picker).getByRole('radio', { name: 'Liv' })).toBeInTheDocument()
       expect(within(picker).queryByRole('radio', { name: 'Anna' })).toBeNull()
     })
 
-    it('as a plain member, only Anna is in the picker and other rows are not clickable', async () => {
-      mockHouseholdData({ months: [monthWithLiv] })
-      mockMembersWithLiv()
-      server.use(
-        http.get(`${base}`, () =>
-          HttpResponse.json({ ...household, role: 'Member', memberId: ids.anna }),
-        ),
-      )
-      await openMonth()
-      const expenses = screen.getByRole('tabpanel', { name: 'Utgifter' })
-      expect(within(expenses).queryByRole('button', { name: /Hyra/ })).toBeNull()
-      expect(within(expenses).queryByRole('button', { name: /Present/ })).toBeNull()
-      await userEvent.click(within(expenses).getByText('Hyra'))
-      await userEvent.click(within(expenses).getByText('Present'))
-      expect(screen.queryByRole('dialog')).toBeNull()
-      await userEvent.click(within(expenses).getByRole('button', { name: /El/ }))
-      const edit = await screen.findByRole('dialog', { name: 'Ändra utgift' })
-      expect(within(edit).getByRole('radio', { name: 'Anna' })).toBeChecked()
-      await userEvent.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-
-      await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }))
-      const dialog = await screen.findByRole('dialog', { name: 'Ny utgift' })
+    it('as a plain member, only the member herself is in the picker', async () => {
+      const { dialog } = await openAddSheet({
+        month: monthWithLiv,
+        members: [ownerMember, partnerMember, liv],
+        caller: { ...household, role: 'Member', memberId: ids.anna },
+      })
       const picker = within(dialog).getByRole('radiogroup', { name: 'Vem' })
       expect(within(picker).getAllByRole('radio')).toHaveLength(1)
       expect(within(picker).getByRole('radio', { name: 'Anna' })).toBeChecked()
     })
 
-    it('hides the add button when the caller may write for no participant', async () => {
-      mockHouseholdData({ months: [{ ...monthDec2026, participantIds: [ids.erik] }] })
-      server.use(
-        http.get(`${base}`, () =>
-          HttpResponse.json({ ...household, role: 'Member', memberId: ids.anna }),
-        ),
-      )
-      await openMonth()
-      expect(screen.queryByRole('button', { name: 'Lägg till' })).toBeNull()
-    })
-
     it('a 403 Entry.NotYourEntry on create shows its Swedish message inline and stays open', async () => {
       captureRequest('post', 'expenses', 403, { status: 403, errorCode: 'Entry.NotYourEntry' })
-      const dialog = await openAddSheet()
+      const { dialog, onOpenChange } = await openAddSheet()
       await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
       await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
         'Du kan bara ändra dina egna poster och poster för medlemmar utan konto.',
       )
-      expect(screen.getByRole('dialog', { name: 'Ny utgift' })).toBeInTheDocument()
+      expect(onOpenChange).not.toHaveBeenCalled()
     })
   })
 
@@ -327,13 +292,13 @@ describe('EntrySheet', () => {
       status: 400,
       errorCode: 'Entry.MemberNotParticipant',
     })
-    const dialog = await openAddSheet()
+    const { dialog, onOpenChange } = await openAddSheet()
     await userEvent.type(within(dialog).getByLabelText('Belopp'), '450')
     await userEvent.type(within(dialog).getByLabelText('Beskrivning'), 'Internet')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Medlemmen deltar inte i den här månaden.',
     )
-    expect(screen.getByRole('dialog', { name: 'Ny utgift' })).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
