@@ -23,9 +23,12 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useMonthByYearMonth } from './api/useMonthByYearMonth'
 import { FoodBudgetLine } from './components/FoodBudgetLine'
+import { useAllMonthsView } from './allMonthsView'
+import { AllMonthsToggle } from './components/AllMonthsToggle'
 import { FoodBudgetSheet } from './components/FoodBudgetSheet'
 import { MissingMonth } from './components/MissingMonth'
 import { MonthHeader } from './components/MonthHeader'
+import { MonthHistoryList } from './components/MonthHistoryList'
 import { MonthMenu } from './components/MonthMenu'
 import { formatMonthStatus, isSettled } from './domain/monthStatus'
 
@@ -35,7 +38,18 @@ export function MonthPage() {
   const { yearMonth = '' } = useParams()
   const { id: householdId, memberId } = useCurrentHousehold()
   const ym = fromRouteParam(yearMonth)
+  const allMonths = useAllMonthsView()
   if (!ym) return <Navigate to={`../${toRouteParam(currentYearMonth())}`} relative="path" replace />
+  if (allMonths) {
+    return (
+      <div key={yearMonth} className="flex flex-col gap-4">
+        <div className="flex justify-end">
+          <AllMonthsToggle />
+        </div>
+        <MonthHistoryList householdId={householdId} current={ym} />
+      </div>
+    )
+  }
   return <MonthView key={yearMonth} householdId={householdId} myMemberId={memberId} ym={ym} />
 }
 
@@ -69,7 +83,12 @@ function MonthView({
         householdId={householdId}
         ym={ym}
         statusLabel={month && formatMonthStatus(month.status, month.settledAtUtc, ym)}
-        actions={month && <MonthMenu householdId={householdId} month={month} />}
+        actions={
+          <>
+            {month && <MonthMenu householdId={householdId} month={month} />}
+            <AllMonthsToggle />
+          </>
+        }
       >
         {month && (
           <FoodBudgetLine
