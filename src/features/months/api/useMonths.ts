@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { unwrap } from '@/shared/api/apiError'
-import type { MonthResponse } from '@/shared/api/types'
+import type { MonthListItemResponse } from '@/shared/api/types'
 import { useApi } from '@/shared/api/useApi'
 import { monthKeys } from './monthKeys'
 
 type Api = ReturnType<typeof useApi>
 
-export async function fetchMonths(api: Api, householdId: string): Promise<MonthResponse[]> {
+export async function fetchMonths(api: Api, householdId: string): Promise<MonthListItemResponse[]> {
   return unwrap(
     await api.GET('/api/households/{householdId}/months', {
       params: { path: { householdId }, query: { page: 1, pageSize: 100 } },
