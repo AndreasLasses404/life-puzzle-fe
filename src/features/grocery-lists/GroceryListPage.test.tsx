@@ -444,6 +444,92 @@ describe('GroceryListPage', () => {
       expect(ica(store)?.categories.map((c) => c.name)).toEqual(['Fryst'])
     })
 
+    describe('renaming', () => {
+      const renameButton = (name: string) =>
+        screen.queryByRole('button', { name: `Byt namn på kategorin ${name}` })
+
+      it('renames a category through the sheet; its items, ticked ones too, stay under it', async () => {
+        const { store } = renderList(
+          createFakeHouseholdHub(),
+          withItems(
+            [
+              mjolk('Mejeri'),
+              { ...groceryItemBread, category: 'Mejeri' },
+              mjolk('Frukt', { id: 'x' }),
+            ],
+            ['Mejeri', 'Frukt'],
+          ),
+        )
+        await screen.findByRole('heading', { name: 'Mejeri' })
+        await userEvent.click(renameButton('Mejeri')!)
+        const dialog = await screen.findByRole('dialog', { name: 'Byt namn på kategorin' })
+        const field = within(dialog).getByRole('textbox', { name: 'Namn' })
+        expect(field).toHaveValue('Mejeri')
+        // At most 50 characters: a longer name is refused in the sheet, without a request.
+        await userEvent.clear(field)
+        await userEvent.type(field, 'x'.repeat(51))
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+        expect(await within(dialog).findByText('Högst 50 tecken')).toBeInTheDocument()
+        await userEvent.clear(field)
+        await userEvent.type(field, 'Kyl')
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('dialog', { name: 'Byt namn på kategorin' }),
+          ).not.toBeInTheDocument(),
+        )
+        expect(headings()).toEqual(['Kyl', 'Frukt'])
+        expect(screen.queryByRole('heading', { name: 'Mejeri' })).not.toBeInTheDocument()
+        expect(names('Kyl')).toEqual(['Mjölk', 'Bröd'])
+        expect(screen.queryByRole('heading', { name: 'Utan kategori' })).not.toBeInTheDocument()
+        expect(ica(store)?.categories.map((c) => c.name)).toEqual(['Kyl', 'Frukt'])
+      })
+
+      it('keeps the sheet open and shows the error when the name is already taken', async () => {
+        const { store } = renderList(
+          createFakeHouseholdHub(),
+          withItems([mjolk('Mejeri')], ['Mejeri', 'Frukt']),
+        )
+        await screen.findByRole('heading', { name: 'Mejeri' })
+        await userEvent.click(renameButton('Mejeri')!)
+        const dialog = await screen.findByRole('dialog', { name: 'Byt namn på kategorin' })
+        const field = within(dialog).getByRole('textbox', { name: 'Namn' })
+        await userEvent.clear(field)
+        await userEvent.type(field, 'frukt')
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Spara' }))
+        expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+        expect(screen.getByRole('dialog', { name: 'Byt namn på kategorin' })).toBeInTheDocument()
+        expect(ica(store)?.categories.map((c) => c.name)).toEqual(['Mejeri', 'Frukt'])
+        await userEvent.keyboard('{Escape}')
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('dialog', { name: 'Byt namn på kategorin' }),
+          ).not.toBeInTheDocument(),
+        )
+        expect(headings()).toEqual(['Mejeri', 'Frukt'])
+      })
+
+      it('is not offered on Utan kategori', async () => {
+        renderList(createFakeHouseholdHub(), withItems([mjolk(null)], ['Mejeri']))
+        await screen.findByRole('heading', { name: 'Utan kategori' })
+        expect(renameButton('Mejeri')).toBeInTheDocument()
+        expect(screen.getAllByRole('button', { name: /^Byt namn på kategorin/ })).toHaveLength(1)
+      })
+
+      it('is not offered on a done list', async () => {
+        renderList(
+          createFakeHouseholdHub(),
+          withItems([mjolk('Mejeri')], ['Mejeri'], {
+            status: 'Done',
+            completedAtUtc: '2026-12-05T12:00:00Z',
+            completedByMemberId: ids.anna,
+          }),
+        )
+        await screen.findByRole('heading', { name: 'Mejeri' })
+        expect(renameButton('Mejeri')).not.toBeInTheDocument()
+      })
+    })
+
     it('adds a trimmed category at the end and clears the field', async () => {
       const { store } = renderList(createFakeHouseholdHub(), withItems([], ['Mejeri']))
       await screen.findByRole('heading', { name: 'Mejeri' })

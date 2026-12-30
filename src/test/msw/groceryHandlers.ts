@@ -175,6 +175,31 @@ export function mockGroceryData(initial: GroceryListDetailResponse[] = []) {
       }))
       return HttpResponse.json(list.categories)
     }),
+    http.put(`${base}/:listId/categories/:categoryId`, async ({ params, request }) => {
+      const list = find(params.listId)
+      const category = list?.categories.find((c) => c.id === params.categoryId)
+      if (!list || !category) return notFound('GroceryCategory.NotFound')
+      const { name } = (await request.json()) as { name: string }
+      const trimmed = name.trim()
+      if (!trimmed || trimmed.length > 50)
+        return HttpResponse.json({ status: 400 }, { status: 400 })
+      // Like the backend: unique within the list ignoring case, other categories only.
+      if (
+        list.categories.some(
+          (c) => c.id !== category.id && c.name.toUpperCase() === trimmed.toUpperCase(),
+        )
+      )
+        return HttpResponse.json(
+          { status: 409, errorCode: 'GroceryCategory.Conflict' },
+          { status: 409 },
+        )
+      // The list's items follow the new name.
+      for (const item of list.items)
+        if (item.category && item.category.toUpperCase() === category.name.toUpperCase())
+          item.category = trimmed
+      category.name = trimmed
+      return HttpResponse.json(category)
+    }),
     http.delete(`${base}/:listId/categories/:categoryId`, ({ params }) => {
       const list = find(params.listId)
       const category = list?.categories.find((c) => c.id === params.categoryId)

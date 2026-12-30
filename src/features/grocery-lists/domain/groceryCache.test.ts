@@ -13,6 +13,7 @@ import {
   removeCategory,
   removeItem,
   removeList,
+  renameCategory,
   replaceCategories,
   upsertCategory,
   upsertItem,
@@ -251,6 +252,47 @@ describe('item reducers', () => {
       expect(removeCategory(d, 'l1', 'c1')?.categories.map((c) => c.id)).toEqual(['c2'])
       expect(removeCategory(d, 'l1', 'nope')).toBe(d)
       expect(removeCategory(d, 'other', 'c1')).toBe(d)
+    })
+
+    describe('renameCategory', () => {
+      const base = () =>
+        ({
+          ...detail([
+            item('a', '1', { category: 'Mejeri' }),
+            item('b', '2', { category: 'mejeri', isChecked: true }),
+            item('c', '3', { category: 'Frukt' }),
+            item('d', '4'),
+          ]),
+          categories: [category('c1', 'Frukt', 0), category('c2', 'Mejeri', 1)],
+        }) satisfies GroceryListDetailResponse
+
+      it('renames the category in place and its items, ticked ones and other casing included', () => {
+        const d = base()
+        const next = renameCategory(d, category('c2', 'Ost', 1))
+        expect(next?.categories.map((c) => `${c.id}:${c.name}:${c.position}`)).toEqual([
+          'c1:Frukt:0',
+          'c2:Ost:1',
+        ])
+        expect(next?.items.map((i) => i.category)).toEqual(['Ost', 'Ost', 'Frukt', undefined])
+        // Items of other categories are the very same objects, timestamps are untouched.
+        expect(next?.items[2]).toBe(d.items[2])
+        expect(next?.items[3]).toBe(d.items[3])
+        expect(next?.items[0].updatedAtUtc).toBeNull()
+      })
+
+      it('handles a rename that only changes letter case', () => {
+        const next = renameCategory(base(), category('c2', 'MEJERI', 1))
+        expect(next?.categories[1].name).toBe('MEJERI')
+        expect(next?.items.map((i) => i.category)).toEqual(['MEJERI', 'MEJERI', 'Frukt', undefined])
+      })
+
+      it('returns the same reference when there is nothing to change', () => {
+        const d = base()
+        expect(renameCategory(undefined, category('c2', 'Ost', 1))).toBeUndefined()
+        expect(renameCategory(d, category('c2', 'Ost', 1, 'other'))).toBe(d)
+        expect(renameCategory(d, category('nope', 'Ost', 1))).toBe(d)
+        expect(renameCategory(d, category('c2', 'Mejeri', 1))).toBe(d)
+      })
     })
 
     it('replaceCategories takes the new order, same reference when unchanged', () => {
