@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { canWriteEntry } from '@/features/entries/domain/entryWriteAccess'
 import { totalAmount } from '@/features/entries/domain/incomeSavePlan'
 import { EntrySheet } from '@/features/entries/components/EntrySheet'
@@ -15,9 +15,14 @@ import {
   toRouteParam,
   type YearMonth,
 } from '@/shared/domain/yearMonth'
+import { paths } from '@/shared/routes/paths'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
+import { FormError } from '@/shared/ui/FormError'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { useCreateLatestNextMonth } from './api/useCreateNextMonth'
 import { useMonthByYearMonth } from './api/useMonthByYearMonth'
+import { CopiedFromNote } from './components/CopiedFromNote'
+import { NewMonthButton } from './components/NewMonthButton'
 import { useAllMonthsView } from './allMonthsView'
 import { AllMonthsToggle } from './components/AllMonthsToggle'
 import { FoodAccountCard } from './components/FoodAccountCard'
@@ -86,6 +91,12 @@ function MonthView({
   const month = lookup.status === 'found' ? lookup.month : undefined
   const namesPending = members.isPending && !members.error
   const [editingFoodBudget, setEditingFoodBudget] = useState(false)
+  const navigate = useNavigate()
+  const newMonth = useCreateLatestNextMonth(householdId)
+  const createNewMonth = () =>
+    newMonth.mutate(undefined, {
+      onSuccess: (target) => navigate(paths.economyMonth(householdId, target)),
+    })
   return (
     <div className="flex flex-col gap-4">
       <PageHeader participantCount={month?.participantIds.length} />
@@ -103,9 +114,12 @@ function MonthView({
               />
             )}
             <AllMonthsToggle />
+            <NewMonthButton pending={newMonth.isPending} onClick={createNewMonth} />
           </>
         }
       />
+      <FormError error={newMonth.error} />
+      {month && <CopiedFromNote householdId={householdId} month={month} />}
       {(lookup.status === 'loading' || (month && namesPending)) && <ListSkeleton />}
       {lookup.status === 'missing' && <MissingMonth householdId={householdId} ym={ym} />}
       {lookup.status === 'error' && <ErrorRetry error={lookup.error} onRetry={lookup.refetch} />}

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError, unwrap } from '@/shared/api/apiError'
 import { useApi } from '@/shared/api/useApi'
-import type { YearMonth } from '@/shared/domain/yearMonth'
-import { isNextMonth } from '../domain/monthSelection'
+import { addMonths, currentYearMonth, type YearMonth } from '@/shared/domain/yearMonth'
+import { isNextMonth, latestMonth } from '../domain/monthSelection'
 import { monthKeys } from './monthKeys'
 import { fetchMonths } from './useMonths'
 
@@ -35,6 +35,43 @@ export function useCreateNextMonth(householdId: string, ym: YearMonth) {
         if (e instanceof ApiError && e.errorCode === 'Month.AlreadyExists') return null
         throw e
       }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) }),
+  })
+}
+
+/**
+ * Creates the month after the latest one as a copy and returns it, for the "+ Ny månad" button.
+ * The list is refetched first so the target is the server's current latest + 1; AlreadyExists
+ * (someone else was faster) counts as success. With no months at all nothing is created and the
+ * current calendar month is returned: its page offers the plain create flow.
+ */
+export function useCreateLatestNextMonth(householdId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (): Promise<YearMonth> => {
+      const months = await queryClient.fetchQuery({
+        queryKey: monthKeys.list(householdId),
+        staleTime: 0,
+        queryFn: () => fetchMonths(api, householdId),
+      })
+      const latest = latestMonth(months)
+      if (latest === null) return currentYearMonth()
+      const target = addMonths(latest, 1)
+      try {
+        unwrap(
+          await api.POST('/api/households/{householdId}/months/next', {
+            params: { path: { householdId } },
+          }),
+        )
+      } catch (e) {
+        // Created by someone else in the meantime: it exists now, which is what we wanted.
+        if (!(e instanceof ApiError && e.errorCode === 'Month.AlreadyExists')) throw e
+      }
+      return target
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: monthKeys.list(householdId) }),
   })

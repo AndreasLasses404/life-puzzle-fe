@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { X } from 'lucide-react'
+import { Pencil, X } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCurrentHousehold } from '@/features/households/CurrentHouseholdContext'
+import { NameSheet } from '@/features/households/components/NameSheet'
 import { ApiError } from '@/shared/api/apiError'
 import type {
   GroceryCategoryResponse,
@@ -23,6 +24,7 @@ import { useCreateGroceryList, useSetGroceryListShopper } from './api/useGrocery
 import {
   useAddGroceryCategory,
   useRemoveGroceryCategory,
+  useRenameGroceryCategory,
   useReorderGroceryCategories,
 } from './api/useGroceryCategoryMutations'
 import { useGroceryList } from './api/useGroceryLists'
@@ -77,6 +79,8 @@ function GroceryListView({
   const addCategory = useAddGroceryCategory(householdId, listId)
   const removeCategory = useRemoveGroceryCategory(householdId, listId)
   const reorderCategories = useReorderGroceryCategories(householdId, listId)
+  const renameCategory = useRenameGroceryCategory(householdId, listId)
+  const [renamingCategory, setRenamingCategory] = useState<GroceryCategoryResponse | null>(null)
   const { data: members } = useMembers(householdId)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const status = useHouseholdRealtimeStatus()
@@ -302,6 +306,16 @@ function GroceryListView({
                                 <X aria-hidden className="size-4" />
                               </Button>
                             )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-7"
+                              aria-label={`Byt namn på kategorin ${category.name}`}
+                              onClick={() => setRenamingCategory(category)}
+                            >
+                              <Pencil aria-hidden className="size-4" />
+                            </Button>
                             <button
                               type="button"
                               aria-label={`Flytta kategorin ${category.name}`}
@@ -391,6 +405,18 @@ function GroceryListView({
             item={list.items.find((i) => i.id === openItemId) ?? null}
             categories={categories}
             onClose={() => setOpenItemId(null)}
+          />
+          <NameSheet
+            open={renamingCategory !== null}
+            onOpenChange={(open) => {
+              if (!open) setRenamingCategory(null)
+            }}
+            title="Byt namn på kategorin"
+            initialName={renamingCategory?.name}
+            maxLength={50}
+            onSave={(name) =>
+              renameCategory.mutateAsync({ categoryId: renamingCategory?.id ?? '', name })
+            }
           />
           <CompleteListButton householdId={householdId} list={list} />
         </>

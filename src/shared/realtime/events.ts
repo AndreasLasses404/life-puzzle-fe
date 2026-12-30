@@ -45,6 +45,7 @@ export interface HouseholdHubEvents {
   GroceryItemDeleted: GroceryItemDeletedEvent
   GroceryItemsReordered: GroceryItemsReorderedEvent
   GroceryCategoryCreated: GroceryCategoryResponse
+  GroceryCategoryUpdated: GroceryCategoryResponse
   GroceryCategoryDeleted: GroceryCategoryDeletedEvent
   GroceryCategoriesReordered: GroceryCategoriesReorderedEvent
   PantryItemCreated: PantryItemResponse
