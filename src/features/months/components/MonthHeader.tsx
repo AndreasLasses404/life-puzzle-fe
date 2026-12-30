@@ -20,8 +20,8 @@ export function MonthHeader({ householdId, ym, statusLabel, children, actions }:
   const href = (target: YearMonth) => paths.economyMonth(householdId, target)
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <div className="flex flex-1 items-center rounded-[14px] bg-card p-0.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-44 flex-1 items-center rounded-[14px] bg-card p-0.5">
           <Link to={href(addMonths(ym, -1))} aria-label="Föregående månad" className={arrow}>
             <ChevronLeft aria-hidden className="size-[18px]" />
           </Link>
