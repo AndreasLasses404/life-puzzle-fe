@@ -66,6 +66,14 @@
   --member-5: #7a5fa8;
   --member-6: #2f8b94;
   --member-household: #8c91a3;
+  /* Darker shades of the same colours: text on the light tint of a timeline block. */
+  --member-1-ink: #1d3362;
+  --member-2-ink: #7e2f38;
+  --member-3-ink: #2f5a3b;
+  --member-4-ink: #6e4a0e;
+  --member-5-ink: #4b3875;
+  --member-6-ink: #1c5b61;
+  --member-household-ink: #4b5063;
   /* Home: how a member's income splits (expenses, food account, left). */
   --split-expenses: #5570b8;
   --split-food: #c8963a;
@@ -112,6 +120,13 @@
   --color-member-5: var(--member-5);
   --color-member-6: var(--member-6);
   --color-member-household: var(--member-household);
+  --color-member-1-ink: var(--member-1-ink);
+  --color-member-2-ink: var(--member-2-ink);
+  --color-member-3-ink: var(--member-3-ink);
+  --color-member-4-ink: var(--member-4-ink);
+  --color-member-5-ink: var(--member-5-ink);
+  --color-member-6-ink: var(--member-6-ink);
+  --color-member-household-ink: var(--member-household-ink);
   --color-split-expenses: var(--split-expenses);
   --color-split-food: var(--split-food);
   --color-split-left: var(--split-left);

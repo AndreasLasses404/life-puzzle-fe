@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appRoutes } from '@/app/router'
+import type { ScheduleEventResponse } from '@/shared/api/types'
 import { paths } from '@/shared/routes/paths'
 import {
   API_BASE_URL,
@@ -153,6 +154,357 @@ describe('SchedulePage', () => {
       await waitFor(() => expect(listRequests).toHaveLength(2))
       expect(listRequests[1].searchParams.get('from')).toBe('2026-11-30')
       expect(listRequests[1].searchParams.get('to')).toBe('2026-12-06')
+    })
+
+    describe('timeline', () => {
+      const withEvent = (id: string, extra: Partial<ScheduleEventResponse>) => ({
+        ...scheduleEvents.dentist,
+        id,
+        ...extra,
+      })
+      const columnIds = () =>
+        Array.from(document.querySelectorAll('[data-column]')).map((c) =>
+          c.getAttribute('data-column'),
+        )
+      const percent = (value: string) => Number.parseFloat(value)
+
+      it('no longer renders the card list for the day', async () => {
+        mockScheduleData(allEvents)
+        await openSchedule('?vy=dag')
+        await screen.findByRole('button', { name: /Tandläkare/ })
+        expect(screen.queryByText('Upprepas')).not.toBeInTheDocument()
+        expect(screen.queryByRole('list')).not.toBeInTheDocument()
+      })
+
+      describe('day strip', () => {
+        const strip = () => screen.getByRole('group', { name: 'Dag' })
+
+        it('shows Monday to Sunday of the week with weekday and date, the selected day pressed', async () => {
+          mockScheduleData()
+          await openSchedule('?datum=2026-12-10&vy=dag')
+          const buttons = within(strip()).getAllByRole('button')
+          expect(buttons.map((b) => b.textContent)).toEqual([
+            'Mån 7',
+            'Tis 8',
+            'Ons 9',
+            'Tors 10',
+            'Fre 11',
+            'Lör 12',
+            'Sön 13',
+          ])
+          expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual([
+            'false',
+            'false',
+            'false',
+            'true',
+            'false',
+            'false',
+            'false',
+          ])
+          expect(buttons[3]).toHaveClass('bg-primary')
+          expect(buttons[2]).not.toHaveClass('bg-primary')
+        })
+
+        it('puts a dot on today only', async () => {
+          mockScheduleData()
+          await openSchedule('?datum=2026-12-10&vy=dag')
+          const withDot = within(strip())
+            .getAllByRole('button')
+            .filter((b) => b.querySelector('[data-today-dot]'))
+          expect(withDot.map((b) => b.textContent)).toEqual(['Ons 9'])
+          await userEvent.click(within(strip()).getByRole('button', { name: /^Fre/ }))
+          expect(strip().querySelectorAll('[data-today-dot]')).toHaveLength(1)
+        })
+
+        it('has no dot in a week without today', async () => {
+          mockScheduleData()
+          await openSchedule('?datum=2026-12-15&vy=dag')
+          expect(strip().querySelectorAll('[data-today-dot]')).toHaveLength(0)
+        })
+
+        it('changes the day without a new request for a day in the same week', async () => {
+          const { listRequests } = mockScheduleData(allEvents)
+          await openSchedule('?datum=2026-12-09&vy=dag')
+          await screen.findByRole('button', { name: /Tandläkare/ })
+          await userEvent.click(within(strip()).getByRole('button', { name: /^Mån/ }))
+          expect(
+            await screen.findByText('måndag 7 december', { selector: 'p' }),
+          ).toBeInTheDocument()
+          expect(within(strip()).getByRole('button', { name: /^Mån/ })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          )
+          expect(screen.getByRole('button', { name: 'Dag', pressed: true })).toBeInTheDocument()
+          expect(screen.queryByRole('button', { name: /Tandläkare/ })).not.toBeInTheDocument()
+          expect(listRequests).toHaveLength(1)
+        })
+
+        it('moves to the adjacent week when stepping across Monday and Sunday', async () => {
+          mockScheduleData()
+          await openSchedule('?datum=2026-12-07&vy=dag')
+          await userEvent.click(screen.getByRole('button', { name: 'Föregående dag' }))
+          expect(
+            await screen.findByText('söndag 6 december', { selector: 'p' }),
+          ).toBeInTheDocument()
+          expect(
+            within(strip())
+              .getAllByRole('button')
+              .map((b) => b.textContent),
+          ).toEqual(['Mån 30', 'Tis 1', 'Ons 2', 'Tors 3', 'Fre 4', 'Lör 5', 'Sön 6'])
+          expect(within(strip()).getByRole('button', { name: /^Sön/ })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          )
+          await userEvent.click(screen.getByRole('button', { name: 'Nästa dag' }))
+          expect(
+            await screen.findByText('måndag 7 december', { selector: 'p' }),
+          ).toBeInTheDocument()
+          await userEvent.click(screen.getByRole('button', { name: 'Idag' }))
+          expect(
+            await screen.findByText('onsdag 9 december', { selector: 'p' }),
+          ).toBeInTheDocument()
+          expect(within(strip()).getByRole('button', { name: /^Ons/ })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          )
+        })
+      })
+
+      describe('axis', () => {
+        it('has hour labels 07:00 to 21:00 for a day within 07:00–22:00', async () => {
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          await screen.findByRole('button', { name: /Tandläkare/ })
+          for (let hour = 7; hour <= 21; hour++) {
+            expect(screen.getByText(`${String(hour).padStart(2, '0')}:00`)).toBeInTheDocument()
+          }
+          expect(screen.queryByText('06:00')).not.toBeInTheDocument()
+          expect(screen.queryByText('22:00')).not.toBeInTheDocument()
+        })
+
+        it('extends to include an early start and a late end', async () => {
+          mockScheduleData([
+            withEvent('e1', {
+              title: 'Tidigt',
+              start: '2026-12-09T05:30:00',
+              end: '2026-12-09T06:30:00',
+            }),
+            withEvent('e2', {
+              title: 'Sent',
+              start: '2026-12-09T21:00:00',
+              end: '2026-12-09T22:30:00',
+            }),
+          ])
+          await openSchedule('?vy=dag')
+          await screen.findByRole('button', { name: /Tidigt/ })
+          expect(screen.getByText('05:00')).toBeInTheDocument()
+          expect(screen.getByText('22:00')).toBeInTheDocument()
+          expect(screen.queryByText('04:00')).not.toBeInTheDocument()
+          expect(screen.queryByText('23:00')).not.toBeInTheDocument()
+        })
+
+        it('shows an empty axis and "Inget inplanerat" for a day without plans', async () => {
+          mockScheduleData(allEvents)
+          await openSchedule('?datum=2026-12-08&vy=dag')
+          expect(await screen.findByText('Inget inplanerat')).toBeInTheDocument()
+          expect(screen.getByText('07:00')).toBeInTheDocument()
+          expect(screen.getByText('21:00')).toBeInTheDocument()
+        })
+      })
+
+      describe('columns', () => {
+        it('has one column per member in member order, sharing the width', async () => {
+          useThreeMembers()
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          await screen.findByRole('button', { name: /Tandläkare/ })
+          expect(columnIds()).toEqual([ids.erik, ids.anna, ids.mio])
+          const names = Array.from(document.querySelectorAll('[data-column]')).map(
+            (c) => c.textContent,
+          )
+          expect(names).toEqual(['Erik', 'Anna', 'Mio'])
+          for (const [i, name] of ['Erik', 'Anna', 'Mio'].entries()) {
+            const group = screen.getByRole('group', { name })
+            expect(percent(group.style.width)).toBeCloseTo(100 / 3)
+            expect(percent(group.style.left)).toBeCloseTo((i * 100) / 3)
+          }
+        })
+
+        it('shows only the selected members’ columns, and every column again for Alla', async () => {
+          useThreeMembers()
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          await screen.findByRole('button', { name: /Tandläkare/ })
+          await userEvent.click(screen.getByRole('button', { name: 'Anna' }))
+          expect(columnIds()).toEqual([ids.anna])
+          expect(screen.getByRole('group', { name: 'Anna' }).style.width).toBe('100%')
+          expect(screen.queryByRole('button', { name: /Tandläkare/ })).not.toBeInTheDocument()
+          expect(screen.getByRole('button', { name: /Lunch med Lisa/ })).toBeInTheDocument()
+          await userEvent.click(screen.getByRole('button', { name: 'Erik' }))
+          expect(columnIds()).toEqual([ids.erik, ids.anna])
+          await userEvent.click(screen.getByRole('button', { name: 'Alla' }))
+          expect(columnIds()).toEqual([ids.erik, ids.anna, ids.mio])
+        })
+      })
+
+      describe('blocks', () => {
+        it('puts a member’s block in their column, by time, with title and time range', async () => {
+          useThreeMembers()
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          const eriks = await screen.findByRole('group', { name: 'Erik' })
+          const dentist = within(eriks).getByRole('button', { name: /Tandläkare/ })
+          expect(within(dentist).getByText('09:00–10:00')).toBeInTheDocument()
+          // 09:00 is 2 of the 15 hours from 07:00; the block lasts one hour.
+          expect(percent(dentist.style.top)).toBeCloseTo((2 / 15) * 100)
+          expect(percent(dentist.style.height)).toBeCloseTo((1 / 15) * 100)
+          expect(dentist).toHaveClass('bg-member-1/15', 'text-member-1-ink')
+          const annas = screen.getByRole('group', { name: 'Anna' })
+          expect(within(annas).queryByRole('button', { name: /Tandläkare/ })).toBeNull()
+          expect(within(annas).getByRole('button', { name: /Lunch med Lisa/ })).toHaveClass(
+            'bg-member-2/15',
+          )
+        })
+
+        it('cuts an event that runs past midnight at the edge of the day', async () => {
+          mockScheduleData([
+            withEvent('e1', {
+              title: 'Nattvak',
+              start: '2026-12-08T22:00:00',
+              end: '2026-12-09T02:00:00',
+            }),
+          ])
+          await openSchedule('?vy=dag')
+          const block = await screen.findByRole('button', { name: /Nattvak/ })
+          // The axis now spans 00:00–22:00; the block covers the first two hours.
+          expect(percent(block.style.top)).toBeCloseTo(0)
+          expect(percent(block.style.height)).toBeCloseTo((2 / 22) * 100)
+        })
+
+        it('lays out overlapping blocks of the same member side by side', async () => {
+          mockScheduleData([
+            withEvent('e1', {
+              title: 'Möte',
+              start: '2026-12-09T09:00:00',
+              end: '2026-12-09T11:00:00',
+            }),
+            withEvent('e2', {
+              title: 'Samtal',
+              start: '2026-12-09T10:00:00',
+              end: '2026-12-09T12:00:00',
+            }),
+          ])
+          await openSchedule('?vy=dag')
+          const first = await screen.findByRole('button', { name: /Möte/ })
+          const second = screen.getByRole('button', { name: /Samtal/ })
+          expect([first.style.left, first.style.width]).toEqual(['0%', '50%'])
+          expect([second.style.left, second.style.width]).toEqual(['50%', '50%'])
+        })
+
+        it('draws a household event across all columns, whatever the chips say', async () => {
+          useThreeMembers()
+          mockScheduleData([
+            withEvent('e1', {
+              title: 'Familjemiddag',
+              memberId: null,
+              start: '2026-12-09T18:00:00',
+              end: '2026-12-09T20:00:00',
+            }),
+          ])
+          await openSchedule('?vy=dag')
+          const dinner = await screen.findByRole('button', { name: /Familjemiddag/ })
+          expect(within(dinner).getByText('Hela hushållet')).toBeInTheDocument()
+          expect(within(dinner).getByText('18:00–20:00')).toBeInTheDocument()
+          expect([dinner.style.left, dinner.style.width]).toEqual(['0%', '100%'])
+          expect(dinner).toHaveClass('bg-primary')
+          expect(screen.getByRole('group', { name: 'Erik' })).not.toContainElement(dinner)
+
+          await userEvent.click(screen.getByRole('button', { name: 'Anna' }))
+          expect(screen.getByRole('button', { name: /Familjemiddag/ })).toBeInTheDocument()
+          expect(columnIds()).toEqual([ids.anna])
+        })
+
+        it('treats an event of a member that is not in the household as a household event', async () => {
+          mockScheduleData([
+            withEvent('e1', {
+              title: 'Främling',
+              memberId: '99999999-9999-4999-8999-999999999999',
+            }),
+          ])
+          await openSchedule('?vy=dag')
+          const block = await screen.findByRole('button', { name: /Främling/ })
+          expect(within(block).getByText('Hela hushållet')).toBeInTheDocument()
+          expect(block.style.width).toBe('100%')
+        })
+
+        it('shows all-day events in a row labelled Heldag, in the member’s column or across all', async () => {
+          useThreeMembers()
+          mockScheduleData([
+            scheduleEvents.birthday,
+            withEvent('e1', {
+              title: 'Resa',
+              start: '2026-12-09T00:00:00',
+              end: '2026-12-10T00:00:00',
+              isAllDay: true,
+            }),
+          ])
+          await openSchedule('?vy=dag')
+          expect(await screen.findByText('Heldag')).toBeInTheDocument()
+          const birthday = screen.getByRole('button', { name: /Mormors födelsedag/ })
+          expect(within(birthday).getByText('Hela hushållet')).toBeInTheDocument()
+          expect(screen.getByRole('button', { name: 'Resa' })).toBeInTheDocument()
+          // The all-day row is not on the hour axis.
+          expect(screen.getByRole('group', { name: 'Erik' })).not.toContainElement(
+            screen.getByRole('button', { name: 'Resa' }),
+          )
+        })
+
+        it('opens the event sheet in edit mode from a block', async () => {
+          useThreeMembers()
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          await userEvent.click(await screen.findByRole('button', { name: /Tandläkare/ }))
+          const sheet = await screen.findByRole('dialog', { name: 'Ändra händelse' })
+          await waitFor(() =>
+            expect(within(sheet).getByLabelText('Titel')).toHaveValue('Tandläkare'),
+          )
+        })
+
+        it('opens the event sheet from an all-day block', async () => {
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          await userEvent.click(await screen.findByRole('button', { name: /Mormors födelsedag/ }))
+          const sheet = await screen.findByRole('dialog', { name: 'Ändra händelse' })
+          await waitFor(() =>
+            expect(within(sheet).getByLabelText('Titel')).toHaveValue('Mormors födelsedag'),
+          )
+        })
+      })
+
+      describe('now-line', () => {
+        it('is drawn on today at the current time', async () => {
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          const line = await screen.findByLabelText('Nu')
+          // 10:00 is 3 of the 15 hours from 07:00.
+          expect(percent(line.style.top)).toBeCloseTo((3 / 15) * 100)
+        })
+
+        it('is absent on another day', async () => {
+          mockScheduleData(allEvents)
+          await openSchedule('?datum=2026-12-10&vy=dag')
+          await screen.findByText('Inget inplanerat')
+          expect(screen.queryByLabelText('Nu')).not.toBeInTheDocument()
+        })
+
+        it('is absent when the time is outside the axis', async () => {
+          vi.setSystemTime(new Date('2026-12-09T23:00:00'))
+          mockScheduleData(allEvents)
+          await openSchedule('?vy=dag')
+          await screen.findByRole('button', { name: /Tandläkare/ })
+          expect(screen.queryByLabelText('Nu')).not.toBeInTheDocument()
+        })
+      })
     })
   })
 

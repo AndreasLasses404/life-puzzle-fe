@@ -10,6 +10,8 @@ import { Button } from '@/shared/ui/button'
 import { ErrorRetry } from '@/shared/ui/ErrorRetry'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useScheduleOccurrences } from './api/useScheduleOccurrences'
+import { DayStrip } from './components/DayStrip'
+import { DayTimeline } from './components/DayTimeline'
 import { EventSheet, type EventSheetTarget } from './components/EventSheet'
 import { MemberFilterChips } from './components/MemberFilterChips'
 import { MonthGrid } from './components/MonthGrid'
@@ -57,7 +59,6 @@ export function SchedulePage() {
   const range = view === 'manad' ? monthGridRange(date) : weekRange(date)
   const occurrences = useScheduleOccurrences(householdId, range.from, range.to)
   const visible = filterByMembers(occurrences.data ?? [], activeMembers)
-  const days = view === 'vecka' ? weekDays(date) : [date]
 
   function go(nextDate: Date, nextView: ScheduleView = view) {
     setParams(
@@ -135,6 +136,8 @@ export function SchedulePage() {
         onChange={setSelectedMembers}
       />
 
+      {view === 'dag' && <DayStrip selected={date} today={today} onSelect={(day) => go(day)} />}
+
       {occurrences.isPending ? (
         <div className="flex flex-col gap-3" aria-busy="true" aria-label="Laddar schema">
           <Skeleton className="h-6 w-40" />
@@ -159,31 +162,38 @@ export function SchedulePage() {
             för att öppna den
           </p>
         </div>
+      ) : view === 'dag' ? (
+        <section aria-labelledby={`day-${formatLocalDate(date)}`}>
+          <h2 id={`day-${formatLocalDate(date)}`} className="sr-only">
+            {formatDayHeading(date)}
+          </h2>
+          <DayTimeline
+            day={date}
+            occurrences={visible}
+            members={memberList}
+            selectedMembers={activeMembers}
+            colors={colors}
+            onSelect={(eventId) => setSheet({ kind: 'edit', eventId })}
+          />
+        </section>
       ) : (
         <div className="flex flex-col gap-4">
-          {days.map((day) => (
+          {weekDays(date).map((day) => (
             <section
               key={formatLocalDate(day)}
               aria-labelledby={`day-${formatLocalDate(day)}`}
               className="flex flex-col gap-2"
             >
-              {view === 'vecka' && (
-                <h2
-                  id={`day-${formatLocalDate(day)}`}
-                  className={cn(
-                    'text-sm font-bold first-letter:uppercase',
-                    isSameDay(day, today) ? 'text-primary' : 'text-muted-foreground',
-                  )}
-                >
-                  {formatDayHeading(day)}
-                  {isSameDay(day, today) && ' · idag'}
-                </h2>
-              )}
-              {view === 'dag' && (
-                <h2 id={`day-${formatLocalDate(day)}`} className="sr-only">
-                  {formatDayHeading(day)}
-                </h2>
-              )}
+              <h2
+                id={`day-${formatLocalDate(day)}`}
+                className={cn(
+                  'text-sm font-bold first-letter:uppercase',
+                  isSameDay(day, today) ? 'text-primary' : 'text-muted-foreground',
+                )}
+              >
+                {formatDayHeading(day)}
+                {isSameDay(day, today) && ' · idag'}
+              </h2>
               <OccurrenceList
                 occurrences={occurrencesOnDay(visible, day)}
                 colors={colors}
