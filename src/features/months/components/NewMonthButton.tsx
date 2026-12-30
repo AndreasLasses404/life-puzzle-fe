@@ -10,7 +10,7 @@ export function NewMonthButton({ onClick, pending }: Props) {
       type="button"
       disabled={pending}
       onClick={onClick}
-      className="h-12 shrink-0 rounded-[14px] bg-[#2B4A8B] px-4 text-sm font-bold whitespace-nowrap text-white hover:bg-[#2B4A8B]/90 disabled:opacity-60"
+      className="h-12 grow rounded-[14px] bg-[#2B4A8B] px-4 text-sm font-bold whitespace-nowrap text-white hover:bg-[#2B4A8B]/90 disabled:opacity-60"
     >
       + Ny månad
     </button>
